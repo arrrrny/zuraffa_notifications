@@ -1,0 +1,17 @@
+/// zuraffa_notifications — typed local notifications for the Zuraffa
+/// ecosystem.
+///
+/// A [NotificationPort] (show/cancel/cancelAll/pending/delivered) behind
+/// a [NotificationService] that gates delivery behind the notifications
+/// permission (via zuraffa_permissions). The default
+/// [InMemoryNotificationAdapter] records delivery so notification logic
+/// is testable in pure Dart; platform adapters implement the port as
+/// federated siblings.
+library;
+
+export 'src/domain/permission/notification_port.dart';
+export 'src/data/permission/in_memory_notification_adapter.dart';
+export 'src/domain/entities/enums/notification_importance.dart';
+export 'src/domain/entities/notification_request/notification_request.dart';
+export 'src/domain/entities/scheduled_notification/scheduled_notification.dart';
+export 'src/notification_service.dart';
