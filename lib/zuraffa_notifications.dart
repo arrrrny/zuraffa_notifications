@@ -11,6 +11,9 @@ library;
 
 export 'src/domain/permission/notification_port.dart';
 export 'src/data/permission/in_memory_notification_adapter.dart';
+
+// ── v2: actions, channels, interaction stream ─────────────────────────
+export 'src/data/v2/notification_port_v2.dart';
 export 'src/domain/entities/enums/notification_importance.dart';
 export 'src/domain/entities/notification_request/notification_request.dart';
 export 'src/domain/entities/scheduled_notification/scheduled_notification.dart';
