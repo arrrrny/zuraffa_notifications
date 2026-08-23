@@ -1,0 +1,120 @@
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+
+/// Wire vocabulary for notification importance over the channel.
+abstract final class NotificationImportanceWire {
+  static const unspecified = 'unspecified';
+  static const low = 'low';
+  static const standard = 'default';
+  static const high = 'high';
+
+  /// Maps the package's typed enum onto the wire string.
+  static String fromIndex(int index) {
+    switch (index) {
+      case 0:
+        return unspecified;
+      case 1:
+        return low;
+      case 2:
+        return standard;
+      case 3:
+        return high;
+      default:
+        return standard;
+    }
+  }
+
+  /// Maps a wire string back onto the typed enum index.
+  static int toIndex(String wire) {
+    switch (wire) {
+      case unspecified:
+        return 0;
+      case low:
+        return 1;
+      case standard:
+        return 2;
+      case high:
+        return 3;
+      default:
+        return 2;
+    }
+  }
+}
+
+/// The native notification contract every platform package implements.
+///
+/// Channel protocol (method → arguments → result):
+/// - `showNotification` → the notification map (id, title, body,
+///   subtitle?, category?, importance, scheduledAt?) → `null`.
+/// - `cancelNotification` → `[String id]` → `bool`.
+/// - `cancelAllNotifications` → none → `null`.
+/// - `getPendingNotifications` → none → `List<Map<Object?, Object?>>`.
+/// - `getDeliveredNotifications` → none → `List<Map<Object?, Object?>>`.
+/// - `openNotificationSettings` → none → `bool`.
+/// - `registerChannel` → channel map (id, name, description?,
+///   importance) → `null`.
+abstract class ZuraffaNotificationsPlatform extends PlatformInterface {
+  /// Constructs a platform interface.
+  ZuraffaNotificationsPlatform() : super(token: _token);
+
+  static final Object _token = Object();
+
+  static ZuraffaNotificationsPlatform _instance =
+      DefaultZuraffaNotificationsPlatform();
+
+  /// The active instance (platform packages replace at registration).
+  static ZuraffaNotificationsPlatform get instance => _instance;
+
+  /// Platform packages set this to their native implementation.
+  static set instance(ZuraffaNotificationsPlatform value) {
+    PlatformInterface.verifyToken(value, _token);
+    _instance = value;
+  }
+
+  /// Shows (or schedules when `scheduledAt` is set) a notification.
+  Future<void> showNotification(Map<String, Object?> notification);
+
+  /// Cancels the pending notification [id]; returns whether one was
+  /// removed.
+  Future<bool> cancelNotification(String id);
+
+  /// Cancels every pending notification.
+  Future<void> cancelAllNotifications();
+
+  /// Pending notifications (immediate + scheduled).
+  Future<List<Map<String, Object?>>> getPendingNotifications();
+
+  /// Delivered notifications.
+  Future<List<Map<String, Object?>>> getDeliveredNotifications();
+
+  /// Opens the OS notification settings; returns whether launched.
+  Future<bool> openNotificationSettings();
+
+  /// Registers a channel/category for grouping (idempotent).
+  Future<void> registerChannel(Map<String, Object?> channel);
+}
+
+/// The fallback used before a platform package registers: every
+/// operation is a safe no-op (nothing shows, nothing errors).
+class DefaultZuraffaNotificationsPlatform
+    extends ZuraffaNotificationsPlatform {
+  @override
+  Future<void> showNotification(Map<String, Object?> notification) async {}
+
+  @override
+  Future<bool> cancelNotification(String id) async => false;
+
+  @override
+  Future<void> cancelAllNotifications() async {}
+
+  @override
+ Future<List<Map<String, Object?>>> getPendingNotifications() async => [];
+
+  @override
+  Future<List<Map<String, Object?>>> getDeliveredNotifications() async => [];
+
+  @override
+  Future<bool> openNotificationSettings() async => false;
+
+  @override
+  Future<void> registerChannel(Map<String, Object?> channel) async {}
+}
