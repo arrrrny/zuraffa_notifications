@@ -1,0 +1,8 @@
+# The root package is pure Dart; the federated platform sub-packages
+# are Flutter plugins analyzed by their own toolchains.
+analyzer:
+  exclude:
+    - zuraffa_notifications_platform_interface/**
+    - zuraffa_notifications_android/**
+    - zuraffa_notifications_ios/**
+    - zuraffa_notifications_macos/**

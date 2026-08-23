@@ -1,0 +1,28 @@
+name: zuraffa_notifications_android
+description: The Android implementation of zuraffa_notifications (NotificationCompat).
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+  flutter: ">=3.41.0"
+
+flutter:
+  plugin:
+    implements: zuraffa_notifications
+    platforms:
+      android:
+        package: com.zuraffa.notifications
+        pluginClass: ZuraffaNotificationsPlugin
+        dartPluginClass: ZuraffaNotificationsAndroid
+
+dependencies:
+  flutter:
+    sdk: flutter
+  zuraffa_notifications_platform_interface:
+    path: ../zuraffa_notifications_platform_interface
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

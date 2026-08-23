@@ -1,0 +1,27 @@
+name: zuraffa_notifications_macos
+description: The iOS implementation of zuraffa_notifications (UNUserNotificationCenter).
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+  flutter: ">=3.41.0"
+
+flutter:
+  plugin:
+    implements: zuraffa_notifications
+    platforms:
+      macos:
+        pluginClass: ZuraffaNotificationsPlugin
+        dartPluginClass: ZuraffaNotificationsMacOS
+
+dependencies:
+  flutter:
+    sdk: flutter
+  zuraffa_notifications_platform_interface:
+    path: ../zuraffa_notifications_platform_interface
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

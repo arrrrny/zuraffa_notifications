@@ -1,0 +1,20 @@
+name: zuraffa_notifications_platform_interface
+description: The platform interface for zuraffa_notifications — MethodChannel protocol + NotificationPort bridge.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+  flutter: ">=3.41.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  plugin_platform_interface: ^2.1.8
+  zuraffa_notifications:
+    path: ../
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
