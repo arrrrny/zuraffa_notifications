@@ -39,6 +39,8 @@ import io.flutter.plugin.common.MethodChannel.Result
  *  - setBadgeCount → int count → null (Android launcher badges are
  *    launcher-dependent; the count is stored and applied as the
  *    notification `number` on the next post)
+ *  - tapsReady → null → null (Dart's listenForTaps() is live; flush
+ *    the cold-start tap buffered in onAttachedToActivity)
  *  - onNotificationTap (native → Dart) → map(id, actionId, deeplink)
  */
 class ZuraffaNotificationsPlugin :
@@ -83,6 +85,12 @@ class ZuraffaNotificationsPlugin :
     // The badge count applied to every subsequent notification (Android
     // launcher badges are launcher-dependent; this is the in-app count).
     private var badgeCount = 0
+
+    // Cold-start tap held until Dart is ready: onAttachedToActivity
+    // fires during FlutterActivity.onCreate, before the Dart isolate
+    // has run listenForTaps(), so an immediate forward would vanish
+    // into the handler-less channel. Flushed once on `tapsReady`.
+    private var pendingTap: Map<String, Any?>? = null
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         applicationContext = binding.applicationContext
@@ -131,6 +139,10 @@ class ZuraffaNotificationsPlugin :
                 badgeCount = (call.arguments as? Int) ?: 0
                 result.success(null)
             }
+            "tapsReady" -> {
+                flushPendingTap()
+                result.success(null)
+            }
             else -> result.notImplemented()
         }
     }
@@ -142,8 +154,10 @@ class ZuraffaNotificationsPlugin :
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
         activityBinding = binding
         binding.addOnNewIntentListener(newIntentListener)
-        // Cold start: the launcher activity carries the tap extras.
-        forwardTap(binding.activity.intent)
+        // Cold start: hold the launcher intent until Dart's
+        // listenForTaps() invokes `tapsReady`, then flush the
+        // buffered tap once.
+        pendingTap = extractTap(binding.activity.intent)
     }
 
     override fun onDetachedFromActivity() {
@@ -161,16 +175,29 @@ class ZuraffaNotificationsPlugin :
 
     /** Sends a tapped notification (intent extras) back to Dart. */
     private fun forwardTap(intent: Intent?): Boolean {
-        val id = intent?.getStringExtra(EXTRA_NOTIFICATION_ID) ?: return false
-        val tap = mapOf(
+        val tap = extractTap(intent) ?: return false
+        channel?.invokeMethod("onNotificationTap", tap)
+        return true
+    }
+
+    /** The tap map an intent carries, or null when it carries none. */
+    private fun extractTap(intent: Intent?): Map<String, Any?>? {
+        val id = intent?.getStringExtra(EXTRA_NOTIFICATION_ID) ?: return null
+        return mapOf(
             "id" to id,
             "actionId" to (
                 intent.getStringExtra(EXTRA_ACTION_ID) ?: "default"
                 ),
             "deeplink" to intent.getStringExtra(EXTRA_DEEPLINK),
         )
-        channel?.invokeMethod("onNotificationTap", tap)
-        return true
+    }
+
+    /** Delivers the buffered cold-start tap now that Dart listens. */
+    private fun flushPendingTap() {
+        pendingTap?.let { tap ->
+            channel?.invokeMethod("onNotificationTap", tap)
+        }
+        pendingTap = null
     }
 
     // ------------------------------------------------------------------

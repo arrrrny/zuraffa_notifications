@@ -114,15 +114,13 @@ class NotificationInboxService {
     return updated;
   }
 
-  /// Marks every entry read; returns how many flipped.
+  /// Marks every entry read; returns how many flipped. Delegates to
+  /// the store so file-backed stores flip the whole batch in one
+  /// write instead of n full-file rewrites.
   Future<int> markAllRead() async {
-    final now = DateTime.now().millisecondsSinceEpoch;
-    var count = 0;
-    for (final entry in await store.list()) {
-      if (entry.readAt != null) continue;
-      await store.upsert(entry.copyWith(readAt: now));
-      count++;
-    }
+    final count = await store.markAllRead(
+      DateTime.now().millisecondsSinceEpoch,
+    );
     await syncBadge();
     return count;
   }
@@ -148,8 +146,11 @@ class NotificationInboxService {
 
   /// Click-to-navigate: returns the entry's preserved deeplink for the
   /// app to route, marks the entry read, resyncs the badge, and fires
-  /// the `opened` engagement event. Unknown ids return null and report
-  /// nothing. A failing engagement report never blocks the navigation.
+  /// the `opened` engagement event — but only for the default action
+  /// (the notification body); a custom action button is not an
+  /// `opened`, and a swipe-dismiss never reaches Dart (the native
+  /// side filters it). Unknown ids return null and report nothing. A
+  /// failing engagement report never blocks the navigation.
   Future<String?> handleTap(NotificationInteraction interaction) async {
     final entry = await store.get(interaction.notificationId);
     if (entry == null) return null;
@@ -158,15 +159,17 @@ class NotificationInboxService {
       await store.upsert(entry.copyWith(readAt: now));
       await syncBadge();
     }
-    await _reportEngagement(
-      NotificationEngagementEvent(
-        notificationId: entry.id,
-        deeplink: entry.deeplink,
-        action: NotificationEngagementAction.opened,
-        timestamp: interaction.timestamp,
-        payload: entry.payload,
-      ),
-    );
+    if (interaction.actionId == 'default') {
+      await _reportEngagement(
+        NotificationEngagementEvent(
+          notificationId: entry.id,
+          deeplink: entry.deeplink,
+          action: NotificationEngagementAction.opened,
+          timestamp: interaction.timestamp,
+          payload: entry.payload,
+        ),
+      );
+    }
     return entry.deeplink;
   }
 

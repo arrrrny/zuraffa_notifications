@@ -54,6 +54,8 @@ abstract final class NotificationImportanceWire {
 /// - `registerChannel` → channel map (id, name, description?,
 ///   importance) → `null`.
 /// - `setBadgeCount` → `[int count]` → `null`.
+/// - `tapsReady` → none → `null` — Dart's tap handler is live; native
+///   flushes any cold-start tap it buffered before the isolate was up.
 /// - `onNotificationTap` (native → Dart) → tap map (id, actionId?,
 ///   deeplink?) — the plugins invoke it when the user taps.
 abstract class ZuraffaNotificationsPlatform extends PlatformInterface {

@@ -24,6 +24,21 @@ abstract class NotificationInboxStore {
 
   /// Removes every entry; returns how many were removed.
   Future<int> deleteAll();
+
+  /// Stamps [readAt] on every unread entry; returns how many flipped.
+  ///
+  /// The default walks [list]/[upsert] (n writes); stores that can
+  /// flip everything in one pass override this — the file store does,
+  /// as a single read + write instead of n full-file rewrites.
+  Future<int> markAllRead(int readAt) async {
+    var count = 0;
+    for (final entry in await list()) {
+      if (entry.readAt != null) continue;
+      await upsert(entry.copyWith(readAt: readAt));
+      count++;
+    }
+    return count;
+  }
 }
 
 /// Pure-Dart default store: everything in memory, nothing persisted.
@@ -54,11 +69,25 @@ class InMemoryNotificationInboxStore implements NotificationInboxStore {
     _entries.clear();
     return count;
   }
+
+  @override
+  Future<int> markAllRead(int readAt) async {
+    var count = 0;
+    for (final id in _entries.keys.toList()) {
+      final entry = _entries[id]!;
+      if (entry.readAt != null) continue;
+      _entries[id] = entry.copyWith(readAt: readAt);
+      count++;
+    }
+    return count;
+  }
 }
 
 /// JSON-file store: the inbox survives restarts, deeplinks and read
 /// state included. Writes are atomic (temp file + rename) so a crash
-/// mid-write cannot corrupt the file.
+/// mid-write cannot corrupt the file, and mutations are serialized so
+/// a concurrent ingest cannot interleave between one mutation's read
+/// and write.
 class FileNotificationInboxStore implements NotificationInboxStore {
   /// Path of the backing JSON file (the app picks the location).
   final String path;
@@ -67,9 +96,28 @@ class FileNotificationInboxStore implements NotificationInboxStore {
 
   File get _file => File(path);
 
+  /// The tail of the mutation chain — every write runs after the
+  /// previous one settled, so read-modify-write pairs never overlap.
+  Future<void> _mutations = Future<void>.value();
+
+  Future<T> _serialized<T>(Future<T> Function() action) {
+    final run = _mutations.then((_) => action());
+    // Keep the chain alive even when an action fails.
+    _mutations = run.then((_) {}, onError: (_) {});
+    return run;
+  }
+
   Future<Map<String, InboxNotification>> _read() async {
     if (!await _file.exists()) return {};
-    final raw = jsonDecode(await _file.readAsString());
+    final Object? raw;
+    try {
+      raw = jsonDecode(await _file.readAsString());
+    } on FormatException {
+      // Corrupt/truncated file (hand edit, disk-full mid-write):
+      // start over rather than poison every op with a throw —
+      // showNow would fail after the OS notification already posted.
+      return {};
+    }
     if (raw is! Map<String, Object?>) return {};
     final entries = raw['entries'];
     if (entries is! List) return {};
@@ -101,25 +149,41 @@ class FileNotificationInboxStore implements NotificationInboxStore {
   Future<InboxNotification?> get(String id) async => (await _read())[id];
 
   @override
-  Future<void> upsert(InboxNotification entry) async {
+  Future<void> upsert(InboxNotification entry) => _serialized(() async {
     final entries = await _read();
     entries[entry.id] = entry;
     await _write(entries);
-  }
+  });
 
   @override
-  Future<bool> delete(String id) async {
+  Future<bool> delete(String id) => _serialized(() async {
     final entries = await _read();
     final removed = entries.remove(id) != null;
     if (removed) await _write(entries);
     return removed;
-  }
+  });
 
   @override
-  Future<int> deleteAll() async {
+  Future<int> deleteAll() => _serialized(() async {
     final entries = await _read();
     final count = entries.length;
     if (count > 0) await _write({});
     return count;
-  }
+  });
+
+  @override
+  Future<int> markAllRead(int readAt) => _serialized(() async {
+    // One read + one write for the whole batch — n entries flipped
+    // must not mean n full-file rewrite cycles.
+    final entries = await _read();
+    var count = 0;
+    for (final id in entries.keys) {
+      final entry = entries[id]!;
+      if (entry.readAt != null) continue;
+      entries[id] = entry.copyWith(readAt: readAt);
+      count++;
+    }
+    if (count > 0) await _write(entries);
+    return count;
+  });
 }

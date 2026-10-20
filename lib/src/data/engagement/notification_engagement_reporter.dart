@@ -111,7 +111,13 @@ class VendureEngagementReporter implements NotificationEngagementReporter {
           'variables': {inputVariable: event.toInput()},
         }),
       );
-      if (response.statusCode != 200) return false;
+      // GraphQL-over-HTTP servers legitimately answer across the 2xx
+      // family (201/202/204, gateways that rewrite the status).
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        return false;
+      }
+      // A 2xx with no body (204-class) is an accepted report.
+      if (response.body.isEmpty) return true;
       final decoded = jsonDecode(response.body);
       return decoded is Map<String, Object?> && !decoded.containsKey('errors');
     } catch (_) {
@@ -151,7 +157,13 @@ class FaultTolerantEngagementReporter
   Future<bool> report(NotificationEngagementEvent event) async {
     try {
       final sent = await _inner.report(event);
-      if (!sent) failures++;
+      if (!sent) {
+        failures++;
+        // The common Vendure failure path is a `false` return (HTTP
+        // 500, GraphQL `errors` payload), not a throw — reach the
+        // observability hook for both shapes.
+        onError?.call(event, StateError('report rejected by backend'));
+      }
       return sent;
     } catch (error) {
       failures++;
@@ -161,14 +173,19 @@ class FaultTolerantEngagementReporter
   }
 }
 
-/// A reporter backed by a fresh [http.Client] for one-shot use.
+/// A [VendureEngagementReporter] over a caller-owned [http.Client].
+///
+/// The client is required so callers share one client across reports
+/// and close it with their app's lifetime — a helper minting a fresh
+/// client per call would leak a socket per event.
 NotificationEngagementReporter vendureEngagementReporter({
+  required http.Client client,
   required Uri endpoint,
   Map<String, String> headers = const {},
   String document = VendureEngagementReporter.defaultDocument,
 }) {
   return VendureEngagementReporter(
-    client: http.Client(),
+    client: client,
     endpoint: endpoint,
     headers: headers,
     document: document,

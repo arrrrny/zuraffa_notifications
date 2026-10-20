@@ -87,7 +87,10 @@ class NotificationService {
   }
 
   /// Schedules a notification at [scheduledAt] (epoch ms;
-  /// permission-gated); ingests it into the inbox when one is attached.
+  /// permission-gated). Scheduled notifications are NOT ingested into
+  /// the inbox at schedule time — the inbox (and the badge) track
+  /// deliveries, so an entry appears when the notification actually
+  /// reaches the user (e.g. via the tap path), not weeks early.
   Future<bool> showScheduled({
     required String id,
     required String title,
@@ -112,7 +115,6 @@ class NotificationService {
       scheduledAt: scheduledAt,
     );
     await port.show(notification);
-    await inbox?.ingest(notification);
     return true;
   }
 

@@ -92,6 +92,10 @@ class MethodChannelZuraffaNotifications extends ZuraffaNotificationsPlatform {
       }
       return null;
     });
+    // Tell native the Dart handler is live so a buffered cold-start
+    // tap (Android holds the launcher intent until now) is flushed.
+    // Implementations without buffering just ignore the call.
+    channel.invokeMethod<void>('tapsReady').catchError((Object _) {});
   }
 
   static List<Map<String, Object?>> _normalizeList(List<Object?>? raw) {
