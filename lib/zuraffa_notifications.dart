@@ -1,16 +1,26 @@
 /// zuraffa_notifications — typed local notifications for the Zuraffa
 /// ecosystem.
 ///
-/// A [NotificationPort] (show/cancel/cancelAll/pending/delivered) behind
-/// a [NotificationService] that gates delivery behind the notifications
-/// permission (via zuraffa_permissions). The default
-/// [InMemoryNotificationAdapter] records delivery so notification logic
-/// is testable in pure Dart; platform adapters implement the port as
-/// federated siblings.
+/// A [NotificationPort] (show/cancel/cancelAll/pending/delivered/
+/// setBadgeCount) behind a [NotificationService] that gates delivery
+/// behind the notifications permission (via zuraffa_permissions) and
+/// feeds the profile-tab inbox: notifications accumulate with their
+/// deeplinks, read/unread state, delete/delete-all, click-to-navigate,
+/// the iOS/Android badge count, and engagement events reported back to
+/// Vendure. The default [InMemoryNotificationAdapter] records delivery
+/// so notification logic is testable in pure Dart; platform adapters
+/// implement the port as federated siblings.
 library;
 
 export 'src/domain/permission/notification_port.dart';
 export 'src/data/permission/in_memory_notification_adapter.dart';
+
+// ── inbox: accumulate, read/unread, delete, deeplinks, badge,
+//    engagement ──────────────────────────────────────────────────────
+export 'src/domain/entities/inbox_notification/inbox_notification.dart';
+export 'src/data/inbox/notification_inbox_store.dart';
+export 'src/data/inbox/notification_inbox_service.dart';
+export 'src/data/engagement/notification_engagement_reporter.dart';
 
 // ── v2: actions, channels, interaction stream ─────────────────────────
 export 'src/data/v2/notification_port_v2.dart';

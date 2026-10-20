@@ -52,6 +52,36 @@ class ScheduledNotification {
     );
   }
 
+  /// Returns a copy of this entity with [field] set to [value].
+  ///
+  /// Delegates to [copyWith]: the receiver is never mutated and a
+  /// null [value] keeps the current field value.
+  ScheduledNotification copyWithField<T>(
+    Field<ScheduledNotification, T> field,
+    T value,
+  ) {
+    switch (field.name) {
+      case 'id':
+        return copyWith(id: value as String);
+      case 'title':
+        return copyWith(title: value as String);
+      case 'body':
+        return copyWith(body: value as String);
+      case 'scheduledAt':
+        return copyWith(scheduledAt: value as int);
+      case 'importance':
+        return copyWith(importance: value as NotificationImportance);
+      case 'deliveredAt':
+        return copyWith(deliveredAt: value as int?);
+      default:
+        throw ArgumentError.value(
+          field.name,
+          'field',
+          'ScheduledNotification has no settable field with this name',
+        );
+    }
+  }
+
   ScheduledNotification copyWithScheduledNotification({
     String? id,
     String? title,

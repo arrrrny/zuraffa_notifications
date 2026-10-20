@@ -42,6 +42,32 @@ class NotificationContent {
     );
   }
 
+  /// Returns a copy of this entity with [field] set to [value].
+  ///
+  /// Delegates to [copyWith]: the receiver is never mutated and a
+  /// null [value] keeps the current field value.
+  NotificationContent copyWithField<T>(
+    Field<NotificationContent, T> field,
+    T value,
+  ) {
+    switch (field.name) {
+      case 'title':
+        return copyWith(title: value as String);
+      case 'body':
+        return copyWith(body: value as String);
+      case 'subtitle':
+        return copyWith(subtitle: value as String?);
+      case 'category':
+        return copyWith(category: value as String?);
+      default:
+        throw ArgumentError.value(
+          field.name,
+          'field',
+          'NotificationContent has no settable field with this name',
+        );
+    }
+  }
+
   NotificationContent copyWithNotificationContent({
     String? title,
     String? body,

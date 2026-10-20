@@ -17,6 +17,13 @@ class PendingNotification {
   /// Optional category for grouping.
   final String? category;
 
+  /// Optional deeplink the app navigates to when the notification is
+  /// tapped (preserved verbatim in the inbox entry).
+  final String? deeplink;
+
+  /// Optional app-defined payload carried with the notification.
+  final Map<String, Object?> payload;
+
   /// Delivery importance.
   final NotificationImportance importance;
 
@@ -29,6 +36,8 @@ class PendingNotification {
     required this.body,
     this.subtitle,
     this.category,
+    this.deeplink,
+    this.payload = const {},
     this.importance = NotificationImportance.default_,
     this.scheduledAt,
   });
@@ -57,4 +66,9 @@ abstract class NotificationPort {
 
   /// Notifications delivered so far (test/introspection surface).
   Future<List<PendingNotification>> delivered();
+
+  /// Sets the app badge count (the iOS/Android launcher count a user
+  /// changes by reading notifications). On the in-memory default this
+  /// only records the value; platform adapters forward it to the OS.
+  Future<void> setBadgeCount(int count);
 }

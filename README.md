@@ -1,26 +1,42 @@
 # zuraffa_notifications
 
-Typed local notifications for the Zuraffa ecosystem.
+Typed local notifications for the Zuraffa ecosystem — with a profile-tab
+inbox: notifications accumulate, keep their deeplinks, track read/unread,
+support delete/delete-all and click-to-navigate, drive the iOS/Android
+badge count, and report the engagement event back to Vendure.
 
 ## Usage
 
 ```dart
 final notifications = NotificationService(
   permissions: PermissionService(), // from zuraffa_permissions
+  inbox: NotificationInboxService(
+    engagement: VendureEngagementReporter(
+      client: http.Client(),
+      endpoint: Uri.parse('https://shop.example.com/shop-api'),
+    ),
+  ),
 );
 
 if (await notifications.ensurePermission()) {
-  await notifications.showNow(id: welcome, title: Hi, body: You in?);
-  await notifications.showScheduled(
-    id: remind, title: Reminder, body: Stand up, scheduledAt: later,
+  await notifications.showNow(
+    id: 'order-42',
+    title: 'Order shipped',
+    body: 'Track it',
+    deeplink: 'app://orders/42',
   );
 }
 ```
 
 ## Design
 
-- **NotificationPort** — show/cancel/cancelAll/pending/delivered; platform adapters (zuraffa_notifications_android/ios/…) implement it as federated siblings.
-- **NotificationService** — gates delivery behind the notifications permission (via zuraffa_permissions); permanently-denied returns false so the caller routes to settings.
+- **NotificationPort** — show/cancel/cancelAll/pending/delivered/setBadgeCount; platform adapters (zuraffa_notifications_android/ios/…) implement it as federated siblings.
+- **NotificationService** — gates delivery behind the notifications permission (via zuraffa_permissions); permanently-denied returns false so the caller routes to settings. Every delivered notification ingests into the attached inbox.
+- **NotificationInboxService** — the profile-tab engine: `ingest` accumulates (newest first, unread), `list`/`unreadCount`/`markRead`/`markUnread`/`markAllRead`, `delete`/`deleteAll`, `handleTap` returns the preserved deeplink (click-to-navigate) while marking read + resyncing the badge + firing the engagement event, and `syncBadge` keeps the OS badge count at the unread count.
+- **NotificationInboxStore** — the persistence seam: `InMemoryNotificationInboxStore` (default) or `FileNotificationInboxStore` (JSON file, atomic writes — deeplinks and read state survive restarts); apps plug their own store the same way.
+- **NotificationEngagementReporter** — `VendureEngagementReporter` POSTs the event (`opened`/`read`/`read_all` + deeplink + payload) as a GraphQL mutation; override the `document` to name your project's mutation. A failing report never breaks the navigation (failures surface on `engagementFailures`).
+- **Badge** — iOS sets the real icon badge (`UNUserNotificationCenter.setBadgeCount`, pre-16 fallback), macOS the dock label; Android launcher badges are launcher-dependent, so the count rides the notification `number` and the inbox's `unreadCount`.
+- **Tap forwarding** — the native plugins invoke `onNotificationTap` (id, actionId, deeplink) onto a broadcast stream (`MethodChannelZuraffaNotifications.taps`, wired automatically at registration); route it into `inbox.handleTap` to navigate.
 - **InMemoryNotificationAdapter** — pure-Dart scheduler + delivery log (deliverDue tick) so notification logic tests without a platform.
 - Entities generated via the zfa CLI (Zorphy); `registerNotificationDependencies` wires the stack onto GetIt.
 
@@ -31,8 +47,8 @@ Real native implementations as federated sub-packages:
 ```text
 zuraffa_notifications/
 ├── zuraffa_notifications_platform_interface/   # MethodChannel protocol + NotificationPort bridge
-├── zuraffa_notifications_android/              # Kotlin — NotificationCompat, channels, active-notification introspection
-├── zuraffa_notifications_ios/                 # Swift — UNUserNotificationCenter (scheduling, categories, delivered)
+├── zuraffa_notifications_android/              # Kotlin — NotificationCompat, channels, badge, tap forwarding
+├── zuraffa_notifications_ios/                 # Swift — UNUserNotificationCenter (scheduling, categories, badge, taps)
 └── zuraffa_notifications_macos/               # Swift — same UNUserNotificationCenter via AppKit settings
 ```
 

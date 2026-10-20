@@ -10,6 +10,8 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import io.flutter.embedding.engine.plugins.FlutterPlugin
+import io.flutter.embedding.engine.plugins.activity.ActivityAware
+import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.MethodChannel.MethodCallHandler
@@ -18,29 +20,42 @@ import io.flutter.plugin.common.MethodChannel.Result
 /**
  * The Android implementation of zuraffa_notifications: real
  * NotificationCompat posting with channel management, cancellation,
- * pending/delivered introspection, and settings launch.
+ * pending/delivered introspection, settings launch, the badge count,
+ * deeplink passthrough, and tap forwarding back to Dart
+ * (`onNotificationTap`).
  *
  * Channel protocol (mirrors the Dart platform interface):
  *  - showNotification → map(id, title, body, subtitle?, category?,
- *    importance, scheduledAt?) → posts immediately (scheduledAt is
- *    accepted but deferred to the OS alarm integration; v1 posts
- *    immediately so the permission-gated flow ships end-to-end)
+ *    deeplink?, payload?, importance, scheduledAt?) → posts immediately
+ *    (scheduledAt is accepted but deferred to the OS alarm integration;
+ *    v1 posts immediately so the permission-gated flow ships
+ *    end-to-end)
  *  - cancelNotification → id → bool
  *  - cancelAllNotifications → cancels everything this app posted
  *  - getPendingNotifications → active notifications (API 23+)
  *  - getDeliveredNotifications → same surface, delivered view
  *  - openNotificationSettings → the app's notification settings
  *  - registerChannel → NotificationChannel (API 26+), no-op below
+ *  - setBadgeCount → int count → null (Android launcher badges are
+ *    launcher-dependent; the count is stored and applied as the
+ *    notification `number` on the next post)
+ *  - onNotificationTap (native → Dart) → map(id, actionId, deeplink)
  */
 class ZuraffaNotificationsPlugin :
     FlutterPlugin,
-    MethodCallHandler {
+    MethodCallHandler,
+    ActivityAware {
 
     companion object {
         private const val CHANNEL_NAME = "zuraffa_notifications"
         private const val DEFAULT_CHANNEL_ID = "zuraffa_default"
         private const val DEFAULT_NOTIFICATION_ID = 40772
 
+        // Intent extras the content intent carries so a tap can be
+        // routed back into Dart with its deeplink.
+        private const val EXTRA_NOTIFICATION_ID = "zuraffa_notification_id"
+        private const val EXTRA_DEEPLINK = "zuraffa_deeplink"
+        private const val EXTRA_ACTION_ID = "zuraffa_action_id"
         // Importance wire values.
         private const val IMPORTANCE_UNSPECIFIED = "unspecified"
         private const val IMPORTANCE_LOW = "low"
@@ -50,6 +65,13 @@ class ZuraffaNotificationsPlugin :
 
     private var channel: MethodChannel? = null
     private var applicationContext: Context? = null
+    private var activityBinding: ActivityPluginBinding? = null
+
+    // Kept so the exact listener instance can be removed again.
+    private val newIntentListener =
+        io.flutter.plugin.common.PluginRegistry.NewIntentListener { intent ->
+            forwardTap(intent)
+        }
 
     // Tracks every notification id this plugin posted (cancel/pending
     // introspection works off NotificationManager on API 23+; the id
@@ -57,6 +79,10 @@ class ZuraffaNotificationsPlugin :
     private val postedIds = mutableSetOf<Int>()
     private val idAssignment = mutableMapOf<String, Int>()
     private var nextNotificationId = DEFAULT_NOTIFICATION_ID
+
+    // The badge count applied to every subsequent notification (Android
+    // launcher badges are launcher-dependent; this is the in-app count).
+    private var badgeCount = 0
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         applicationContext = binding.applicationContext
@@ -101,8 +127,50 @@ class ZuraffaNotificationsPlugin :
                 registerChannel(channelMap)
                 result.success(null)
             }
+            "setBadgeCount" -> {
+                badgeCount = (call.arguments as? Int) ?: 0
+                result.success(null)
+            }
             else -> result.notImplemented()
         }
+    }
+
+    // ------------------------------------------------------------------
+    // activity lifecycle (tap forwarding)
+    // ------------------------------------------------------------------
+
+    override fun onAttachedToActivity(binding: ActivityPluginBinding) {
+        activityBinding = binding
+        binding.addOnNewIntentListener(newIntentListener)
+        // Cold start: the launcher activity carries the tap extras.
+        forwardTap(binding.activity.intent)
+    }
+
+    override fun onDetachedFromActivity() {
+        activityBinding?.removeOnNewIntentListener(newIntentListener)
+        activityBinding = null
+    }
+
+    override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
+        onAttachedToActivity(binding)
+    }
+
+    override fun onDetachedFromActivityForConfigChanges() {
+        onDetachedFromActivity()
+    }
+
+    /** Sends a tapped notification (intent extras) back to Dart. */
+    private fun forwardTap(intent: Intent?): Boolean {
+        val id = intent?.getStringExtra(EXTRA_NOTIFICATION_ID) ?: return false
+        val tap = mapOf(
+            "id" to id,
+            "actionId" to (
+                intent.getStringExtra(EXTRA_ACTION_ID) ?: "default"
+                ),
+            "deeplink" to intent.getStringExtra(EXTRA_DEEPLINK),
+        )
+        channel?.invokeMethod("onNotificationTap", tap)
+        return true
     }
 
     // ------------------------------------------------------------------
@@ -121,6 +189,7 @@ class ZuraffaNotificationsPlugin :
         val body = "${map["body"] ?: ""}"
         val subtitle = map["subtitle"]?.toString()
         val category = map["category"]?.toString()
+        val deeplink = map["deeplink"]?.toString()
         val importanceWire = "${map["importance"] ?: IMPORTANCE_DEFAULT}"
         val channelId = category ?: DEFAULT_CHANNEL_ID
 
@@ -133,6 +202,7 @@ class ZuraffaNotificationsPlugin :
             .setContentText(body)
             .setAutoCancel(true)
             .setPriority(priorityFor(importanceWire))
+            .setNumber(badgeCount)
 
         if (subtitle != null) {
             builder.setSubText(subtitle)
@@ -141,11 +211,17 @@ class ZuraffaNotificationsPlugin :
             builder.setCategory(category)
         }
 
-        // Content intent: opens the app's launcher activity.
+        // Content intent: opens the app's launcher activity carrying
+        // the notification id + deeplink so a tap routes back to Dart.
         val launchIntent = context.packageManager
             .getLaunchIntentForPackage(context.packageName)
         if (launchIntent != null) {
             launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            launchIntent.putExtra(EXTRA_NOTIFICATION_ID, id)
+            if (deeplink != null) {
+                launchIntent.putExtra(EXTRA_DEEPLINK, deeplink)
+            }
+            launchIntent.putExtra(EXTRA_ACTION_ID, "default")
             val contentIntent = PendingIntent.getActivity(
                 context,
                 notificationId,

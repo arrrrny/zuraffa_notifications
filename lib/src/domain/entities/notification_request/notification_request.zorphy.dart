@@ -57,6 +57,38 @@ class NotificationRequest {
     );
   }
 
+  /// Returns a copy of this entity with [field] set to [value].
+  ///
+  /// Delegates to [copyWith]: the receiver is never mutated and a
+  /// null [value] keeps the current field value.
+  NotificationRequest copyWithField<T>(
+    Field<NotificationRequest, T> field,
+    T value,
+  ) {
+    switch (field.name) {
+      case 'id':
+        return copyWith(id: value as String);
+      case 'title':
+        return copyWith(title: value as String);
+      case 'body':
+        return copyWith(body: value as String);
+      case 'subtitle':
+        return copyWith(subtitle: value as String?);
+      case 'category':
+        return copyWith(category: value as String?);
+      case 'importance':
+        return copyWith(importance: value as NotificationImportance);
+      case 'scheduledAt':
+        return copyWith(scheduledAt: value as int?);
+      default:
+        throw ArgumentError.value(
+          field.name,
+          'field',
+          'NotificationRequest has no settable field with this name',
+        );
+    }
+  }
+
   NotificationRequest copyWithNotificationRequest({
     String? id,
     String? title,

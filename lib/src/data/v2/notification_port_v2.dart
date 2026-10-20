@@ -39,12 +39,17 @@ class NotificationInteraction {
   /// The action id tapped, or `'default'` for the notification body.
   final String actionId;
 
+  /// The deeplink the notification carries (what the app should
+  /// navigate to); null when the notification had none.
+  final String? deeplink;
+
   /// Epoch-ms of the interaction.
   final int timestamp;
 
   const NotificationInteraction({
     required this.notificationId,
     required this.actionId,
+    this.deeplink,
     required this.timestamp,
   });
 }
