@@ -1,6 +1,6 @@
 name: zuraffa_notifications
 description: Typed local notifications for the Zuraffa ecosystem.
-version: 0.1.0
+version: 7.2.0
 publish_to: none
 
 environment:
@@ -23,3 +23,5 @@ dev_dependencies:
 
 dependency_overrides:
   analyzer: 14.1.0
+
+  xml: 7.1.0
