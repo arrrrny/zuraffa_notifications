@@ -1,6 +1,6 @@
 name: zuraffa_notifications_ios
 description: The iOS implementation of zuraffa_notifications (UNUserNotificationCenter).
-version: 7.2.0
+version: 7.3.0
 publish_to: none
 
 environment:
@@ -30,3 +30,6 @@ dev_dependencies:
 # still transitively pull the abandoned minio (xml 6.x) resolve cleanly.
 dependency_overrides:
   xml: 7.1.0
+
+  zuraffa:
+    path: ../../zuraffa
