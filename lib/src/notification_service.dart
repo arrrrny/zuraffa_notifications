@@ -34,7 +34,10 @@ class NotificationService {
   /// whether notifications may be shown. Permanently-denied returns
   /// false — the caller decides whether to route to settings.
   Future<bool> ensurePermission() async {
-    final status = await permissions.request('notifications');
+    // PermissionService.request resolves to a PermissionRequestResult
+    // (scope + status + requestedAt); the gate reads its `.status`.
+    final result = await permissions.request('notifications');
+    final status = result.status;
     return status == PermissionStatus.granted ||
         status == PermissionStatus.limited;
   }
