@@ -1,0 +1,697 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:test/test.dart';
+import 'package:zuraffa_notifications/zuraffa_notifications.dart';
+import 'package:zuraffa_permissions/zuraffa_permissions.dart';
+
+/// Issue #3 — the notification inbox revamp: accumulate + preserve
+/// deeplinks, read/unread on the profile tab, delete/delete-all,
+/// click-to-navigate, the iOS/Android badge count, and the engagement
+/// event reported back to Vendure.
+void main() {
+  group('PendingNotification deeplink', () {
+    test('carries the deeplink and payload', () {
+      const notification = PendingNotification(
+        id: 'n1',
+        title: 'Order shipped',
+        body: 'Track it',
+        deeplink: 'raptorr://orders/42',
+        payload: {'orderId': 42},
+      );
+
+      expect(notification.deeplink, 'raptorr://orders/42');
+      expect(notification.payload, {'orderId': 42});
+    });
+  });
+
+  group('badge count on the port', () {
+    test('in-memory adapter records the badge count', () async {
+      final port = InMemoryNotificationAdapter();
+
+      await port.setBadgeCount(3);
+      expect(port.badgeCount, 3);
+      await port.setBadgeCount(0);
+      expect(port.badgeCount, 0);
+    });
+  });
+
+  group('inbox accumulation', () {
+    test(
+      'ingest accumulates entries newest-first, preserving deeplinks',
+      () async {
+        final inbox = NotificationInboxService();
+
+        await inbox.ingest(
+          const PendingNotification(
+            id: 'n1',
+            title: 'First',
+            body: 'b',
+            deeplink: 'app://a',
+          ),
+          receivedAt: 1000,
+        );
+        await inbox.ingest(
+          const PendingNotification(
+            id: 'n2',
+            title: 'Second',
+            body: 'b',
+            deeplink: 'app://b',
+          ),
+          receivedAt: 2000,
+        );
+
+        final list = await inbox.list();
+        expect(list, hasLength(2), reason: 'notifications accumulate');
+        expect(list.first.id, 'n2', reason: 'newest first for the profile tab');
+        expect(list.last.id, 'n1');
+        expect(
+          list.last.deeplink,
+          'app://a',
+          reason: 'deeplinks are preserved',
+        );
+        expect(await inbox.unreadCount(), 2, reason: 'delivered starts unread');
+      },
+    );
+
+    test('same id re-ingest replaces content and resets to unread', () async {
+      final inbox = NotificationInboxService();
+
+      await inbox.ingest(
+        const PendingNotification(id: 'n1', title: 'Old', body: 'b'),
+        receivedAt: 1000,
+      );
+      await inbox.markRead('n1');
+      await inbox.ingest(
+        const PendingNotification(id: 'n1', title: 'New', body: 'b'),
+        receivedAt: 2000,
+      );
+
+      final list = await inbox.list();
+      expect(list, hasLength(1), reason: 'one entry per notification id');
+      expect(list.single.title, 'New');
+      expect(list.single.readAt, isNull, reason: 'fresh delivery is unread');
+      expect(await inbox.unreadCount(), 1);
+    });
+
+    test('unreadOnly filter lists only unread entries', () async {
+      final inbox = NotificationInboxService();
+
+      await inbox.ingest(
+        const PendingNotification(id: 'a', title: 'A', body: 'b'),
+        receivedAt: 1000,
+      );
+      await inbox.ingest(
+        const PendingNotification(id: 'b', title: 'B', body: 'b'),
+        receivedAt: 2000,
+      );
+      await inbox.markRead('a');
+
+      final unread = await inbox.list(unreadOnly: true);
+      expect(unread, hasLength(1));
+      expect(unread.single.id, 'b');
+    });
+  });
+
+  group('read / unread on the profile tab', () {
+    test(
+      'markRead stamps readAt, drops unreadCount, and syncs the badge',
+      () async {
+        final port = InMemoryNotificationAdapter();
+        final inbox = NotificationInboxService(port: port);
+
+        await inbox.ingest(
+          const PendingNotification(id: 'n1', title: 't', body: 'b'),
+          receivedAt: 1000,
+        );
+        await inbox.ingest(
+          const PendingNotification(id: 'n2', title: 't', body: 'b'),
+          receivedAt: 2000,
+        );
+        expect(port.badgeCount, 2, reason: 'badge tracks the unread count');
+
+        final entry = await inbox.markRead('n1');
+        expect(entry, isNotNull);
+        expect(entry!.readAt, isNotNull);
+        expect(await inbox.unreadCount(), 1);
+        expect(port.badgeCount, 1, reason: 'badge follows the read');
+      },
+    );
+
+    test('markRead of an unknown id returns null', () async {
+      final inbox = NotificationInboxService();
+      expect(await inbox.markRead('missing'), isNull);
+    });
+
+    test('markUnread flips an entry back and resyncs the badge', () async {
+      final port = InMemoryNotificationAdapter();
+      final inbox = NotificationInboxService(port: port);
+
+      await inbox.ingest(
+        const PendingNotification(id: 'n1', title: 't', body: 'b'),
+        receivedAt: 1000,
+      );
+      await inbox.markRead('n1');
+      expect(port.badgeCount, 0);
+
+      await inbox.markUnread('n1');
+      expect(await inbox.unreadCount(), 1);
+      expect(port.badgeCount, 1);
+    });
+
+    test('markAllRead clears every unread and resyncs the badge', () async {
+      final port = InMemoryNotificationAdapter();
+      final inbox = NotificationInboxService(port: port);
+
+      await inbox.ingest(
+        const PendingNotification(id: 'a', title: 't', body: 'b'),
+        receivedAt: 1000,
+      );
+      await inbox.ingest(
+        const PendingNotification(id: 'b', title: 't', body: 'b'),
+        receivedAt: 2000,
+      );
+
+      expect(await inbox.markAllRead(), 2);
+      expect(await inbox.unreadCount(), 0);
+      expect(port.badgeCount, 0);
+    });
+  });
+
+  group('delete / deleteAll', () {
+    test('delete removes one entry and resyncs the badge', () async {
+      final port = InMemoryNotificationAdapter();
+      final inbox = NotificationInboxService(port: port);
+
+      await inbox.ingest(
+        const PendingNotification(id: 'a', title: 't', body: 'b'),
+        receivedAt: 1000,
+      );
+      await inbox.ingest(
+        const PendingNotification(id: 'b', title: 't', body: 'b'),
+        receivedAt: 2000,
+      );
+
+      expect(await inbox.delete('a'), isTrue);
+      expect((await inbox.list()).map((e) => e.id), ['b']);
+      expect(port.badgeCount, 1);
+      expect(await inbox.delete('a'), isFalse, reason: 'already gone');
+    });
+
+    test('deleteAll clears the inbox and zeroes the badge', () async {
+      final port = InMemoryNotificationAdapter();
+      final inbox = NotificationInboxService(port: port);
+
+      await inbox.ingest(
+        const PendingNotification(id: 'a', title: 't', body: 'b'),
+        receivedAt: 1000,
+      );
+      await inbox.ingest(
+        const PendingNotification(id: 'b', title: 't', body: 'b'),
+        receivedAt: 2000,
+      );
+
+      expect(await inbox.deleteAll(), 2);
+      expect(await inbox.list(), isEmpty);
+      expect(port.badgeCount, 0);
+    });
+  });
+
+  group('click to navigate', () {
+    test('handleTap returns the preserved deeplink, marks read, and fires '
+        'the engagement event', () async {
+      final port = InMemoryNotificationAdapter();
+      final events = <NotificationEngagementEvent>[];
+      final inbox = NotificationInboxService(
+        port: port,
+        engagement: _RecordingReporter(events),
+      );
+      await inbox.ingest(
+        const PendingNotification(
+          id: 'n1',
+          title: 'Order shipped',
+          body: 'b',
+          deeplink: 'app://orders/42',
+          payload: {'orderId': 42},
+        ),
+        receivedAt: 1000,
+      );
+
+      final deeplink = await inbox.handleTap(
+        const NotificationInteraction(
+          notificationId: 'n1',
+          actionId: 'default',
+          timestamp: 5000,
+        ),
+      );
+
+      expect(deeplink, 'app://orders/42', reason: 'the app navigates here');
+      expect(await inbox.unreadCount(), 0, reason: 'a tap reads the entry');
+      expect(port.badgeCount, 0, reason: 'the OS count follows the click');
+      expect(events, hasLength(1));
+      expect(events.single.notificationId, 'n1');
+      expect(events.single.deeplink, 'app://orders/42');
+      expect(events.single.action, NotificationEngagementAction.opened);
+      expect(events.single.timestamp, 5000);
+    });
+
+    test(
+      'handleTap of an unknown notification returns null and reports '
+      'nothing',
+      () async {
+        final events = <NotificationEngagementEvent>[];
+        final inbox = NotificationInboxService(
+          engagement: _RecordingReporter(events),
+        );
+
+        final deeplink = await inbox.handleTap(
+          const NotificationInteraction(
+            notificationId: 'ghost',
+            actionId: 'default',
+            timestamp: 1,
+          ),
+        );
+
+        expect(deeplink, isNull);
+        expect(events, isEmpty);
+      },
+    );
+
+    test(
+      'a non-default actionId still navigates but fires no opened event',
+      () async {
+        final events = <NotificationEngagementEvent>[];
+        final inbox = NotificationInboxService(
+          engagement: _RecordingReporter(events),
+        );
+        await inbox.ingest(
+          const PendingNotification(
+            id: 'n1',
+            title: 't',
+            body: 'b',
+            deeplink: 'app://x',
+          ),
+          receivedAt: 1000,
+        );
+
+        final deeplink = await inbox.handleTap(
+          const NotificationInteraction(
+            notificationId: 'n1',
+            actionId: 'snooze',
+            timestamp: 5000,
+          ),
+        );
+
+        expect(deeplink, 'app://x', reason: 'a deliberate tap navigates');
+        expect(await inbox.unreadCount(), 0, reason: 'the entry is read');
+        expect(
+          events,
+          isEmpty,
+          reason: 'only the default action is an opened engagement',
+        );
+      },
+    );
+
+    test('deeplinkFor looks the link up without touching read state', () async {
+      final inbox = NotificationInboxService();
+      await inbox.ingest(
+        const PendingNotification(
+          id: 'n1',
+          title: 't',
+          body: 'b',
+          deeplink: 'app://x',
+        ),
+        receivedAt: 1000,
+      );
+
+      expect(await inbox.deeplinkFor('n1'), 'app://x');
+      expect(await inbox.unreadCount(), 1, reason: 'no read side effect');
+    });
+
+    test(
+      'an engagement reporter failure never breaks the navigation',
+      () async {
+        final inbox = NotificationInboxService(engagement: _FailingReporter());
+        await inbox.ingest(
+          const PendingNotification(
+            id: 'n1',
+            title: 't',
+            body: 'b',
+            deeplink: 'app://x',
+          ),
+          receivedAt: 1000,
+        );
+
+        final deeplink = await inbox.handleTap(
+          const NotificationInteraction(
+            notificationId: 'n1',
+            actionId: 'default',
+            timestamp: 1,
+          ),
+        );
+
+        expect(deeplink, 'app://x');
+        expect(inbox.engagementFailures, 1, reason: 'the failure is visible');
+      },
+    );
+  });
+
+  group('file-backed store', () {
+    test('entries persist deeplinks and read state across restarts', () async {
+      final dir = await Directory.systemTemp.createTemp('issue-3-inbox-');
+      addTearDown(() => dir.delete(recursive: true));
+      final path = '${dir.path}/inbox.json';
+
+      final first = NotificationInboxService(
+        store: FileNotificationInboxStore(path),
+      );
+      await first.ingest(
+        const PendingNotification(
+          id: 'n1',
+          title: 'Persisted',
+          body: 'b',
+          deeplink: 'app://orders/7',
+          payload: {'orderId': 7},
+        ),
+        receivedAt: 1000,
+      );
+      await first.ingest(
+        const PendingNotification(id: 'n2', title: 't', body: 'b'),
+        receivedAt: 2000,
+      );
+      await first.markRead('n2');
+
+      // A "restart": a brand-new service over the same file.
+      final second = NotificationInboxService(
+        store: FileNotificationInboxStore(path),
+      );
+      final list = await second.list();
+      expect(list, hasLength(2));
+      expect(list.first.id, 'n2');
+      expect(list.first.readAt, isNotNull, reason: 'read state survives');
+      expect(list.last.deeplink, 'app://orders/7');
+      expect(list.last.payload, {'orderId': 7});
+      expect(await second.unreadCount(), 1);
+    });
+
+    test('a corrupt file recovers to empty instead of poisoning ops', () async {
+      final dir = await Directory.systemTemp.createTemp('issue-3-inbox-');
+      addTearDown(() => dir.delete(recursive: true));
+      final path = '${dir.path}/inbox.json';
+      // A truncated/hand-edited document: jsonDecode throws on it.
+      await File(path).writeAsString('{"version":1,"entries":[{');
+
+      final inbox = NotificationInboxService(
+        store: FileNotificationInboxStore(path),
+      );
+      expect(await inbox.list(), isEmpty, reason: 'corrupt = start over');
+
+      await inbox.ingest(
+        const PendingNotification(id: 'fresh', title: 't', body: 'b'),
+        receivedAt: 1000,
+      );
+      expect(await inbox.unreadCount(), 1, reason: 'ops work again');
+    });
+
+    test('markAllRead flips the whole batch and persists once', () async {
+      final dir = await Directory.systemTemp.createTemp('issue-3-inbox-');
+      addTearDown(() => dir.delete(recursive: true));
+      final path = '${dir.path}/inbox.json';
+
+      final inbox = NotificationInboxService(
+        store: FileNotificationInboxStore(path),
+      );
+      await inbox.ingest(
+        const PendingNotification(id: 'a', title: 't', body: 'b'),
+        receivedAt: 1000,
+      );
+      await inbox.ingest(
+        const PendingNotification(id: 'b', title: 't', body: 'b'),
+        receivedAt: 2000,
+      );
+
+      expect(await inbox.markAllRead(), 2);
+      expect(await inbox.unreadCount(), 0);
+
+      // A "restart": one write carried the whole batch.
+      final reopened = NotificationInboxService(
+        store: FileNotificationInboxStore(path),
+      );
+      expect(
+        (await reopened.list()).where((e) => e.readAt == null),
+        isEmpty,
+        reason: 'the single batch write persisted every flip',
+      );
+    });
+
+    test('concurrent mutations never lose an entry', () async {
+      final dir = await Directory.systemTemp.createTemp('issue-3-inbox-');
+      addTearDown(() => dir.delete(recursive: true));
+      final path = '${dir.path}/inbox.json';
+
+      final store = FileNotificationInboxStore(path);
+      await Future.wait([
+        for (var i = 0; i < 20; i++)
+          store.upsert(
+            InboxNotification(
+              id: 'n$i',
+              title: 't',
+              body: 'b',
+              payload: const {},
+              importance: NotificationImportance.default_,
+              receivedAt: 1000 + i,
+            ),
+          ),
+      ]);
+
+      expect((await store.list()), hasLength(20));
+    });
+  });
+
+  group('Vendure engagement reporter', () {
+    test('POSTs the engagement event as a GraphQL mutation', () async {
+      Uri? capturedUri;
+      Map<String, Object?>? capturedBody;
+      final client = MockClient((request) async {
+        capturedUri = request.url;
+        capturedBody = Map<String, Object?>.from(
+          jsonDecode(request.body) as Map<String, dynamic>,
+        );
+        return http.Response(
+          '{"data":{"trackNotificationEngagement":{"id":"e1"}}}',
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      final reporter = VendureEngagementReporter(
+        client: client,
+        endpoint: Uri.parse('https://vendure.example.com/shop-api'),
+        headers: {'Authorization': 'Bearer t'},
+      );
+
+      final sent = await reporter.report(
+        const NotificationEngagementEvent(
+          notificationId: 'n1',
+          deeplink: 'app://orders/42',
+          action: NotificationEngagementAction.opened,
+          timestamp: 5000,
+          payload: {'orderId': 42},
+        ),
+      );
+
+      expect(sent, isTrue);
+      expect(capturedUri, Uri.parse('https://vendure.example.com/shop-api'));
+      expect(capturedBody, isNotNull);
+      expect(
+        capturedBody!['query'],
+        contains('trackNotificationEngagement'),
+        reason: 'the vendure mutation is sent as GraphQL',
+      );
+      final variables = capturedBody!['variables'] as Map<String, Object?>;
+      final input = variables['input'] as Map<String, Object?>;
+      expect(input['notificationId'], 'n1');
+      expect(input['deeplink'], 'app://orders/42');
+      expect(input['action'], 'opened');
+      expect(input['timestamp'], 5000);
+    });
+
+    test('a GraphQL errors payload or HTTP failure reports false', () async {
+      final failing = VendureEngagementReporter(
+        client: MockClient(
+          (request) async =>
+              http.Response('{"errors":[{"message":"boom"}]}', 200),
+        ),
+        endpoint: Uri.parse('https://vendure.example.com/shop-api'),
+      );
+      final httpError = VendureEngagementReporter(
+        client: MockClient((request) async => http.Response('nope', 500)),
+        endpoint: Uri.parse('https://vendure.example.com/shop-api'),
+      );
+      const event = NotificationEngagementEvent(
+        notificationId: 'n1',
+        action: NotificationEngagementAction.opened,
+        timestamp: 1,
+      );
+
+      expect(await failing.report(event), isFalse);
+      expect(await httpError.report(event), isFalse);
+    });
+
+    test('the whole 2xx family reports true, not only 200', () async {
+      final created = VendureEngagementReporter(
+        client: MockClient(
+          (request) async => http.Response('{"data":{"id":"e1"}}', 201),
+        ),
+        endpoint: Uri.parse('https://vendure.example.com/shop-api'),
+      );
+      final noContent = VendureEngagementReporter(
+        client: MockClient((request) async => http.Response('', 204)),
+        endpoint: Uri.parse('https://vendure.example.com/shop-api'),
+      );
+      const event = NotificationEngagementEvent(
+        notificationId: 'n1',
+        action: NotificationEngagementAction.opened,
+        timestamp: 1,
+      );
+
+      expect(await created.report(event), isTrue);
+      expect(await noContent.report(event), isTrue);
+    });
+  });
+
+  group('FaultTolerantEngagementReporter', () {
+    const event = NotificationEngagementEvent(
+      notificationId: 'n1',
+      action: NotificationEngagementAction.opened,
+      timestamp: 1,
+    );
+
+    test('onError fires for a false return, not only for throws', () async {
+      final failed = <NotificationEngagementEvent>[];
+      final tolerant = FaultTolerantEngagementReporter(_FailingReporter())
+        ..onError = (event, error) => failed.add(event);
+
+      expect(await tolerant.report(event), isFalse);
+      expect(tolerant.failures, 1);
+      expect(failed, [event], reason: 'the common Vendure failure path');
+    });
+
+    test('onError fires for a throwing reporter too', () async {
+      final failed = <NotificationEngagementEvent>[];
+      final tolerant = FaultTolerantEngagementReporter(_ThrowingReporter())
+        ..onError = (event, error) => failed.add(event);
+
+      expect(await tolerant.report(event), isFalse);
+      expect(tolerant.failures, 1);
+      expect(failed, [event]);
+    });
+  });
+
+  group('NotificationService inbox integration', () {
+    test('showNow ingests the delivered notification into the inbox', () async {
+      final adapter = InMemoryPermissionAdapter()
+        ..setPromptOutcome('notifications', PermissionStatus.granted);
+      final inbox = NotificationInboxService();
+      final service = NotificationService(
+        permissions: PermissionService(port: adapter),
+        inbox: inbox,
+      );
+
+      await service.showNow(
+        id: 'welcome',
+        title: 'Hi',
+        body: 'You in?',
+        deeplink: 'app://home',
+      );
+
+      final list = await inbox.list();
+      expect(list, hasLength(1));
+      expect(list.single.id, 'welcome');
+      expect(list.single.deeplink, 'app://home');
+      expect(await inbox.unreadCount(), 1);
+    });
+
+    test(
+      'showScheduled does not ingest at schedule time — the inbox '
+      'tracks deliveries, not plans',
+      () async {
+        final adapter = InMemoryPermissionAdapter()
+          ..setPromptOutcome('notifications', PermissionStatus.granted);
+        final port = InMemoryNotificationAdapter();
+        final inbox = NotificationInboxService(port: port);
+        final service = NotificationService(
+          port: port,
+          permissions: PermissionService(port: adapter),
+          inbox: inbox,
+        );
+
+        final scheduled = await service.showScheduled(
+          id: 'reminder',
+          title: 'Next week',
+          body: 'b',
+          scheduledAt: DateTime.now()
+              .add(const Duration(days: 7))
+              .millisecondsSinceEpoch,
+        );
+
+        expect(scheduled, isTrue);
+        expect(await inbox.list(), isEmpty, reason: 'not delivered yet');
+        expect(port.badgeCount, 0, reason: 'the badge never leads delivery');
+        expect((await service.pending()), hasLength(1));
+      },
+    );
+
+    test('handleTap routes through the inbox', () async {
+      final adapter = InMemoryPermissionAdapter()
+        ..setPromptOutcome('notifications', PermissionStatus.granted);
+      final inbox = NotificationInboxService();
+      final service = NotificationService(
+        permissions: PermissionService(port: adapter),
+        inbox: inbox,
+      );
+      await service.showNow(
+        id: 'n1',
+        title: 't',
+        body: 'b',
+        deeplink: 'app://x',
+      );
+
+      final deeplink = await service.handleTap(
+        const NotificationInteraction(
+          notificationId: 'n1',
+          actionId: 'default',
+          timestamp: 10,
+        ),
+      );
+
+      expect(deeplink, 'app://x');
+      expect(await inbox.unreadCount(), 0);
+    });
+  });
+}
+
+class _RecordingReporter implements NotificationEngagementReporter {
+  _RecordingReporter(this.events);
+
+  final List<NotificationEngagementEvent> events;
+
+  @override
+  Future<bool> report(NotificationEngagementEvent event) async {
+    events.add(event);
+    return true;
+  }
+}
+
+class _FailingReporter implements NotificationEngagementReporter {
+  @override
+  Future<bool> report(NotificationEngagementEvent event) async => false;
+}
+
+class _ThrowingReporter implements NotificationEngagementReporter {
+  @override
+  Future<bool> report(NotificationEngagementEvent event) async {
+    throw StateError('network down');
+  }
+}

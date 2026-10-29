@@ -1,18 +1,28 @@
 import 'package:zuraffa_permissions/zuraffa_permissions.dart';
 import 'package:zuraffa/zuraffa.dart';
 
+import 'data/engagement/notification_engagement_reporter.dart';
+import 'data/inbox/notification_inbox_service.dart';
+import 'data/inbox/notification_inbox_store.dart';
 import 'data/permission/in_memory_notification_adapter.dart';
+import 'data/v2/notification_port_v2.dart';
 import 'domain/entities/enums/notification_importance.dart';
 import 'domain/permission/notification_port.dart';
 
 export 'domain/permission/notification_port.dart';
+export 'data/engagement/notification_engagement_reporter.dart';
+export 'data/inbox/notification_inbox_service.dart';
+export 'data/inbox/notification_inbox_store.dart';
 
 /// The app-facing notification service: the port plus the permission
-/// gate every real notification flow needs.
+/// gate every real notification flow needs, optionally feeding the
+/// profile-tab inbox so every delivered notification accumulates with
+/// its deeplink.
 ///
 /// ```dart
 /// final notifications = NotificationService(
 ///   permissions: PermissionService(),
+///   inbox: NotificationInboxService(),
 /// );
 /// if (await notifications.ensurePermission()) {
 ///   await notifications.showNow(id: 'welcome', title: 'Hi', body: 'You in?');
@@ -26,9 +36,17 @@ class NotificationService {
   /// the notifications permission).
   final PermissionService permissions;
 
-  NotificationService({NotificationPort? port, PermissionService? permissions})
-    : port = port ?? InMemoryNotificationAdapter(),
-      permissions = permissions ?? PermissionService();
+  /// The inbox delivered notifications accumulate into (null = no
+  /// inbox bookkeeping).
+  final NotificationInboxService? inbox;
+
+  NotificationService({
+    NotificationPort? port,
+    PermissionService? permissions,
+    NotificationInboxService? inbox,
+  }) : port = port ?? InMemoryNotificationAdapter(),
+       permissions = permissions ?? PermissionService(),
+       inbox = inbox;
 
   /// Requests the notification permission if undetermined; returns
   /// whether notifications may be shown. Permanently-denied returns
@@ -42,31 +60,39 @@ class NotificationService {
         status == PermissionStatus.limited;
   }
 
-  /// Shows a notification immediately (permission-gated).
+  /// Shows a notification immediately (permission-gated); ingests it
+  /// into the inbox when one is attached.
   Future<bool> showNow({
     required String id,
     required String title,
     required String body,
     String? subtitle,
     String? category,
+    String? deeplink,
+    Map<String, Object?> payload = const {},
     NotificationImportance importance = NotificationImportance.default_,
   }) async {
     if (!await ensurePermission()) return false;
-    await port.show(
-      PendingNotification(
-        id: id,
-        title: title,
-        body: body,
-        subtitle: subtitle,
-        category: category,
-        importance: importance,
-      ),
+    final notification = PendingNotification(
+      id: id,
+      title: title,
+      body: body,
+      subtitle: subtitle,
+      category: category,
+      deeplink: deeplink,
+      payload: payload,
+      importance: importance,
     );
+    await port.show(notification);
+    await inbox?.ingest(notification);
     return true;
   }
 
   /// Schedules a notification at [scheduledAt] (epoch ms;
-  /// permission-gated).
+  /// permission-gated). Scheduled notifications are NOT ingested into
+  /// the inbox at schedule time — the inbox (and the badge) track
+  /// deliveries, so an entry appears when the notification actually
+  /// reaches the user (e.g. via the tap path), not weeks early.
   Future<bool> showScheduled({
     required String id,
     required String title,
@@ -74,20 +100,23 @@ class NotificationService {
     required int scheduledAt,
     String? subtitle,
     String? category,
+    String? deeplink,
+    Map<String, Object?> payload = const {},
     NotificationImportance importance = NotificationImportance.default_,
   }) async {
     if (!await ensurePermission()) return false;
-    await port.show(
-      PendingNotification(
-        id: id,
-        title: title,
-        body: body,
-        subtitle: subtitle,
-        category: category,
-        importance: importance,
-        scheduledAt: scheduledAt,
-      ),
+    final notification = PendingNotification(
+      id: id,
+      title: title,
+      body: body,
+      subtitle: subtitle,
+      category: category,
+      deeplink: deeplink,
+      payload: payload,
+      importance: importance,
+      scheduledAt: scheduledAt,
     );
+    await port.show(notification);
     return true;
   }
 
@@ -102,6 +131,13 @@ class NotificationService {
 
   /// Delivered so far (introspection/test surface).
   Future<List<PendingNotification>> delivered() => port.delivered();
+
+  /// Click-to-navigate: routes a user tap through the inbox (mark read,
+  /// resync the badge, report engagement) and returns the deeplink the
+  /// app should navigate to. Returns null without an inbox or when the
+  /// notification is unknown.
+  Future<String?> handleTap(NotificationInteraction interaction) async =>
+      inbox?.handleTap(interaction);
 }
 
 /// Registers the notification stack onto [getIt].
@@ -109,15 +145,28 @@ void registerNotificationDependencies(
   GetIt getIt, {
   NotificationPort? port,
   PermissionService? permissions,
+  NotificationInboxService? inbox,
+  NotificationEngagementReporter? engagement,
+  NotificationInboxStore? inboxStore,
 }) {
   getIt
     ..registerLazySingleton<NotificationPort>(
       () => port ?? InMemoryNotificationAdapter(),
     )
+    ..registerLazySingleton<NotificationInboxService>(
+      () =>
+          inbox ??
+          NotificationInboxService(
+            store: inboxStore,
+            port: getIt<NotificationPort>(),
+            engagement: engagement,
+          ),
+    )
     ..registerLazySingleton<NotificationService>(
       () => NotificationService(
         port: getIt<NotificationPort>(),
         permissions: permissions,
+        inbox: getIt<NotificationInboxService>(),
       ),
     );
 }

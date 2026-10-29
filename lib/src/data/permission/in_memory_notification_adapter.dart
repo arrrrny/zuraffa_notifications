@@ -15,6 +15,9 @@ class InMemoryNotificationAdapter implements NotificationPort {
 
   final Map<String, PendingNotification> _pending = {};
 
+  /// The last badge count set through [setBadgeCount].
+  int badgeCount = 0;
+
   @override
   Future<void> show(PendingNotification notification) async {
     final scheduledAt = notification.scheduledAt;
@@ -45,6 +48,11 @@ class InMemoryNotificationAdapter implements NotificationPort {
   @override
   Future<List<PendingNotification>> delivered() async {
     return List.unmodifiable(deliveredLog);
+  }
+
+  @override
+  Future<void> setBadgeCount(int count) async {
+    badgeCount = count;
   }
 
   /// Delivers every pending notification whose scheduledAt has passed

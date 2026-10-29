@@ -17,9 +17,8 @@ class MethodChannelNotificationAdapter implements NotificationPort {
   /// The native platform instance.
   final ZuraffaNotificationsPlatform platform;
 
-  MethodChannelNotificationAdapter({
-    ZuraffaNotificationsPlatform? platform,
-  }) : platform = platform ?? ZuraffaNotificationsPlatform.instance;
+  MethodChannelNotificationAdapter({ZuraffaNotificationsPlatform? platform})
+    : platform = platform ?? ZuraffaNotificationsPlatform.instance;
 
   @override
   Future<void> show(PendingNotification notification) async {
@@ -29,6 +28,8 @@ class MethodChannelNotificationAdapter implements NotificationPort {
       'body': notification.body,
       if (notification.subtitle != null) 'subtitle': notification.subtitle,
       if (notification.category != null) 'category': notification.category,
+      if (notification.deeplink != null) 'deeplink': notification.deeplink,
+      if (notification.payload.isNotEmpty) 'payload': notification.payload,
       'importance': NotificationImportanceWire.fromIndex(
         notification.importance.index,
       ),
@@ -46,18 +47,17 @@ class MethodChannelNotificationAdapter implements NotificationPort {
   @override
   Future<List<PendingNotification>> pending() async {
     final raw = await platform.getPendingNotifications();
-    return [
-      for (final entry in raw) _fromMap(entry),
-    ];
+    return [for (final entry in raw) _fromMap(entry)];
   }
 
   @override
   Future<List<PendingNotification>> delivered() async {
     final raw = await platform.getDeliveredNotifications();
-    return [
-      for (final entry in raw) _fromMap(entry),
-    ];
+    return [for (final entry in raw) _fromMap(entry)];
   }
+
+  @override
+  Future<void> setBadgeCount(int count) => platform.setBadgeCount(count);
 
   static PendingNotification _fromMap(Map<String, Object?> map) {
     return PendingNotification(
@@ -66,12 +66,15 @@ class MethodChannelNotificationAdapter implements NotificationPort {
       body: '${map['body'] ?? ''}',
       subtitle: map['subtitle'] == null ? null : '${map['subtitle']}',
       category: map['category'] == null ? null : '${map['category']}',
-      importance: NotificationImportance.values[
-          NotificationImportanceWire.toIndex('${map['importance'] ?? 'default'}')
-      ],
-      scheduledAt: map['scheduledAt'] is int
-          ? map['scheduledAt'] as int
-          : null,
+      deeplink: map['deeplink'] == null ? null : '${map['deeplink']}',
+      payload: map['payload'] is Map
+          ? Map<String, Object?>.from(map['payload'] as Map)
+          : const {},
+      importance:
+          NotificationImportance.values[NotificationImportanceWire.toIndex(
+            '${map['importance'] ?? 'default'}',
+          )],
+      scheduledAt: map['scheduledAt'] is int ? map['scheduledAt'] as int : null,
     );
   }
 }

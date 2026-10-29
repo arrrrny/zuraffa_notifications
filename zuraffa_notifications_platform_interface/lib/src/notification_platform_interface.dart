@@ -44,7 +44,8 @@ abstract final class NotificationImportanceWire {
 ///
 /// Channel protocol (method → arguments → result):
 /// - `showNotification` → the notification map (id, title, body,
-///   subtitle?, category?, importance, scheduledAt?) → `null`.
+///   subtitle?, category?, deeplink?, payload?, importance,
+///   scheduledAt?) → `null`.
 /// - `cancelNotification` → `[String id]` → `bool`.
 /// - `cancelAllNotifications` → none → `null`.
 /// - `getPendingNotifications` → none → `List<Map<Object?, Object?>>`.
@@ -52,6 +53,11 @@ abstract final class NotificationImportanceWire {
 /// - `openNotificationSettings` → none → `bool`.
 /// - `registerChannel` → channel map (id, name, description?,
 ///   importance) → `null`.
+/// - `setBadgeCount` → `[int count]` → `null`.
+/// - `tapsReady` → none → `null` — Dart's tap handler is live; native
+///   flushes any cold-start tap it buffered before the isolate was up.
+/// - `onNotificationTap` (native → Dart) → tap map (id, actionId?,
+///   deeplink?) — the plugins invoke it when the user taps.
 abstract class ZuraffaNotificationsPlatform extends PlatformInterface {
   /// Constructs a platform interface.
   ZuraffaNotificationsPlatform() : super(token: _token);
@@ -91,12 +97,15 @@ abstract class ZuraffaNotificationsPlatform extends PlatformInterface {
 
   /// Registers a channel/category for grouping (idempotent).
   Future<void> registerChannel(Map<String, Object?> channel);
+
+  /// Sets the app badge count (iOS icon badge / macOS dock label /
+  /// Android best-effort, launcher-dependent).
+  Future<void> setBadgeCount(int count);
 }
 
 /// The fallback used before a platform package registers: every
 /// operation is a safe no-op (nothing shows, nothing errors).
-class DefaultZuraffaNotificationsPlatform
-    extends ZuraffaNotificationsPlatform {
+class DefaultZuraffaNotificationsPlatform extends ZuraffaNotificationsPlatform {
   @override
   Future<void> showNotification(Map<String, Object?> notification) async {}
 
@@ -107,7 +116,7 @@ class DefaultZuraffaNotificationsPlatform
   Future<void> cancelAllNotifications() async {}
 
   @override
- Future<List<Map<String, Object?>>> getPendingNotifications() async => [];
+  Future<List<Map<String, Object?>>> getPendingNotifications() async => [];
 
   @override
   Future<List<Map<String, Object?>>> getDeliveredNotifications() async => [];
@@ -117,4 +126,7 @@ class DefaultZuraffaNotificationsPlatform
 
   @override
   Future<void> registerChannel(Map<String, Object?> channel) async {}
+
+  @override
+  Future<void> setBadgeCount(int count) async {}
 }

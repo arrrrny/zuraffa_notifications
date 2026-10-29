@@ -4,9 +4,13 @@ import UIKit
 
 /// The iOS/macOS implementation of zuraffa_notifications: real
 /// UNUserNotificationCenter — immediate posting, cancellation, pending
-/// and delivered introspection, and settings launch.
+/// and delivered introspection, settings launch, the app badge count,
+/// deeplink passthrough, and tap forwarding back to Dart
+/// (`onNotificationTap`).
 public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
   private static let channelName = "zuraffa_notifications"
+
+  private static var channel: FlutterMethodChannel?
 
   public static func register(with registrar: FlutterPluginRegistrar) {
     let channel = FlutterMethodChannel(
@@ -15,6 +19,19 @@ public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
     )
     let instance = ZuraffaNotificationsPlugin()
     registrar.addMethodCallDelegate(instance, channel: channel)
+    channel = channel
+
+    // Tap forwarding: the plugin proxies the notification center's
+    // delegate so foreground presentation and background taps both
+    // reach Dart — a delegate another UN plugin installed first keeps
+    // receiving its callbacks through the proxy instead of being
+    // clobbered by this assignment.
+    let center = UNUserNotificationCenter.current()
+    let tapDelegate = NotificationTapDelegate.shared
+    if let existing = center.delegate, existing !== tapDelegate {
+      tapDelegate.previousDelegate = existing
+    }
+    center.delegate = tapDelegate
   }
 
   public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
@@ -66,6 +83,17 @@ public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
       registerCategory(map, center: center)
       result(nil)
 
+    case "setBadgeCount":
+      // The iOS/Android launcher count the user changes by reading
+      // notifications: a real icon badge on iOS, the dock label on
+      // macOS.
+      guard let count = call.arguments as? Int else {
+        result(FlutterError(code: "bad_args", message: "Expected an int", details: nil))
+        return
+      }
+      setBadgeCount(count, center: center)
+      result(nil)
+
     default:
       result(FlutterMethodNotImplemented)
     }
@@ -83,6 +111,8 @@ public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
     let body = "\(map["body"] ?? "")"
     let subtitle = map["subtitle"] as? String
     let category = map["category"] as? String
+    let deeplink = map["deeplink"] as? String
+    let payload = map["payload"] as? [String: Any]
     let scheduledAt = map["scheduledAt"] as? Int
 
     let content = UNMutableNotificationContent()
@@ -97,6 +127,16 @@ public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
         "id": category, "name": category, "importance": "default",
       ], center: center)
     }
+    // Deeplink + payload ride userInfo so the tap handler can hand
+    // them back to Dart verbatim.
+    var userInfo: [String: Any] = [:]
+    if let deeplink = deeplink, !deeplink.isEmpty {
+      userInfo["deeplink"] = deeplink
+    }
+    if let payload = payload {
+      userInfo["payload"] = payload
+    }
+    content.userInfo = userInfo
 
     let request: UNNotificationRequest
     if let scheduledAt = scheduledAt, scheduledAt > 0 {
@@ -130,34 +170,48 @@ public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
     }
   }
 
+  // MARK: - badge
+
+  private func setBadgeCount(_ count: Int, center: UNUserNotificationCenter) {
+    if #available(iOS 16.0, macOS 13.0, *) {
+      center.setBadgeCount(count)
+    } else {
+      #if canImport(UIKit)
+        UIApplication.shared.applicationIconBadgeNumber = count
+      #elseif canImport(AppKit)
+        NSApp.dockTile.badgeLabel = count > 0 ? "\(count)" : nil
+      #endif
+    }
+  }
+
   // MARK: - introspection mapping
 
-  private func requestToMap(_ request: UNNotificationRequest) -> [String: Any?] {
-    let content = request.content
+  private func contentToMap(
+    _ identifier: String, _ content: UNNotificationContent
+  ) -> [String: Any?] {
     return [
-      "id": request.identifier,
+      "id": identifier,
       "title": content.title,
       "body": content.body,
       "subtitle": content.subtitle.isEmpty ? nil : content.subtitle,
       "category": content.categoryIdentifier.isEmpty
         ? nil : content.categoryIdentifier,
+      "deeplink": content.userInfo["deeplink"] as? String,
+      "payload": content.userInfo["payload"] as? [String: Any],
       "importance": "default",
     ]
+  }
+
+  private func requestToMap(_ request: UNNotificationRequest) -> [String: Any?] {
+    return contentToMap(request.identifier, request.content)
   }
 
   private func deliveredToMap(
     _ notification: UNNotification
   ) -> [String: Any?] {
-    let content = notification.request.content
-    return [
-      "id": notification.request.identifier,
-      "title": content.title,
-      "body": content.body,
-      "subtitle": content.subtitle.isEmpty ? nil : content.subtitle,
-      "category": content.categoryIdentifier.isEmpty
-        ? nil : content.categoryIdentifier,
-      "importance": "default",
-    ]
+    return contentToMap(
+      notification.request.identifier, notification.request.content
+    )
   }
 
   // MARK: - categories (channel equivalent)
@@ -197,6 +251,83 @@ public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
     #else
       return false
     #endif
+  }
+}
+
+/// Forwards notification presentation and taps back to Dart over the
+/// plugin channel (`onNotificationTap` → id, actionId, deeplink), and
+/// proxies any delegate another UN plugin installed first so
+/// coexisting plugins keep receiving their callbacks.
+public class NotificationTapDelegate: NSObject,
+  UNUserNotificationCenterDelegate {
+  static let shared = NotificationTapDelegate()
+
+  /// The delegate installed before this plugin claimed the center
+  /// (another notification plugin's, e.g. firebase_messaging) — its
+  /// callbacks keep firing through this proxy.
+  weak var previousDelegate: UNUserNotificationCenterDelegate?
+
+  /// Show banners while the app is in the foreground. A coexisting
+  /// plugin's delegate (if any) decides the presentation instead —
+  /// the completion handler must fire exactly once, through it.
+  public func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    willPresent notification: UNNotification,
+    withCompletionHandler completionHandler:
+      @escaping (UNNotificationPresentationOptions) -> Void
+  ) {
+    if let previous = previousDelegate {
+      previous.userNotificationCenter(
+        center, willPresent: notification,
+        withCompletionHandler: completionHandler
+      )
+      return
+    }
+    if #available(iOS 14.0, macOS 11.0, *) {
+      completionHandler([.banner, .list, .sound])
+    } else {
+      completionHandler([.alert, .sound])
+    }
+  }
+
+  public func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping () -> Void
+  ) {
+    // A coexisting plugin's delegate (if any) handles the response;
+    // the completion handler fires exactly once, through it.
+    if let previous = previousDelegate {
+      previous.userNotificationCenter(
+        center, didReceive: response, withCompletionHandler: completionHandler
+      )
+    } else {
+      completionHandler()
+    }
+
+    // A swipe-dismiss also arrives here, but it is not an open —
+    // don't forward it as a tap (that would mark the entry read and
+    // fire a phantom `opened` engagement).
+    guard response.actionIdentifier != UNNotificationDismissActionIdentifier
+    else { return }
+
+    let content = response.notification.request.content
+    let actionId = response.actionIdentifier == UNNotificationDefaultActionIdentifier
+      ? "default"
+      : response.actionIdentifier
+    let tap: [String: Any?] = [
+      "id": response.notification.request.identifier,
+      "actionId": actionId,
+      "deeplink": content.userInfo["deeplink"] as? String,
+    ]
+    // Delegate callbacks run on a secondary queue; the channel
+    // invoke must ride the platform (main) thread like every other
+    // completion in this file.
+    if let channel = ZuraffaNotificationsPlugin.channel {
+      DispatchQueue.main.async {
+        channel.invokeMethod("onNotificationTap", arguments: tap)
+      }
+    }
   }
 }
 
