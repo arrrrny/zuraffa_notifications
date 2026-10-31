@@ -24,8 +24,6 @@ dev_dependencies:
 dependency_overrides:
   # Dev app: resolve the whole graph's zuraffa against the local core
   # checkout so sibling path packages and the hosted core stay one source.
-  zuraffa:
-    path: ../zuraffa
   analyzer: 14.1.0
 
   xml: 7.1.0
