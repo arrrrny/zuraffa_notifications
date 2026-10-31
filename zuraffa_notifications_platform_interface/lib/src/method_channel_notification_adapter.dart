@@ -1,6 +1,5 @@
 import 'package:zuraffa_notifications/zuraffa_notifications.dart';
 
-import 'method_channel_zuraffa_notifications.dart';
 import 'notification_platform_interface.dart';
 
 /// Bridges the [ZuraffaNotificationsPlatform] native implementation onto

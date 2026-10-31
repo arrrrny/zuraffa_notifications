@@ -53,7 +53,10 @@ class MethodChannelZuraffaNotifications extends ZuraffaNotificationsPlatform {
 
   @override
   Future<void> registerChannel(Map<String, Object?> channel) async {
-    await this.channel.invokeMethod<void>('registerChannel', channel);
+    await MethodChannelZuraffaNotifications.channel.invokeMethod<void>(
+      'registerChannel',
+      channel,
+    );
   }
 
   @override
