@@ -1,6 +1,6 @@
 name: zuraffa_notifications
 description: Typed local notifications for the Zuraffa ecosystem.
-version: 7.3.0
+version: 7.3.2
 publish_to: none
 
 environment:
@@ -10,7 +10,7 @@ dependencies:
   http: ^1.2.0
   json_annotation: ^4.12.0
   zorphy_annotation: ^2.3.0
-  zuraffa: ^7.3.0
+  zuraffa: ^7.3.2
   zuraffa_permissions:
     path: ../zuraffa_permissions/packages/zuraffa_permissions
 

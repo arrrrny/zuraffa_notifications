@@ -1,6 +1,6 @@
 name: zuraffa_notifications_macos
 description: The iOS implementation of zuraffa_notifications (UNUserNotificationCenter).
-version: 7.3.0
+version: 7.3.2
 publish_to: none
 
 environment:

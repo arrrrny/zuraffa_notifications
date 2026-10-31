@@ -1,6 +1,6 @@
 name: zuraffa_notifications_android
 description: The Android implementation of zuraffa_notifications (NotificationCompat).
-version: 7.3.0
+version: 7.3.2
 publish_to: none
 
 environment:
