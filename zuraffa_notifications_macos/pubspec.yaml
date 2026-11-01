@@ -31,10 +31,3 @@ dev_dependencies:
 # still transitively pull the abandoned minio (xml 6.x) resolve cleanly.
 dependency_overrides:
   xml: 7.1.0
-
-  # Local development only — resolve the app-facing package and the
-  # platform interface to this checkout; stripped on publish.
-  zuraffa_notifications:
-    path: ../
-  zuraffa_notifications_platform_interface:
-    path: ../zuraffa_notifications_platform_interface
