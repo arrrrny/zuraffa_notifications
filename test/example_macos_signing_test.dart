@@ -72,6 +72,14 @@ void main() {
           '(issue #7)',
     );
     final embedIndex = runnerPhases.indexOf('3399D490228B24CF009A79C7');
+    // Fail loudly if the anchor phase id ever changes; otherwise the
+    // ordering check below degrades to greaterThan(-1) and passes anywhere.
+    expect(
+      embedIndex,
+      isNot(-1),
+      reason: 'Runner macos_assemble.sh phase (3399D490228B24CF009A79C7) '
+          'missing from the Runner target buildPhases',
+    );
     for (final phase in resignPhases) {
       final index = runnerPhases.indexOf(phase.id);
       expect(
