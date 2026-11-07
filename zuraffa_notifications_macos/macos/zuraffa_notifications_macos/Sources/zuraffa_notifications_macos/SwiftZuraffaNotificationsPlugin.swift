@@ -151,6 +151,7 @@ public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
       userInfo["payload"] = payload
     }
     content.userInfo = userInfo
+    content.sound = .default
 
     let request: UNNotificationRequest
     if let scheduledAt = scheduledAt, scheduledAt > 0 {

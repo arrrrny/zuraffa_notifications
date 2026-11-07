@@ -44,7 +44,7 @@ class NotificationService {
     NotificationPort? port,
     PermissionService? permissions,
     NotificationInboxService? inbox,
-  }) : port = port ?? InMemoryNotificationAdapter(),
+  }) : port = port ?? _defaultNotificationPort(),
        permissions = permissions ?? PermissionService(),
        inbox = inbox;
 
@@ -140,6 +140,30 @@ class NotificationService {
       inbox?.handleTap(interaction);
 }
 
+/// Optional factory installed by a federated platform package so apps get
+/// real OS notifications without wiring the adapter by hand.
+///
+/// `zuraffa_notifications_macos` / `_ios` / `_android` call
+/// [setPlatformNotificationPortFactory] from their `registerWith()` (which
+/// Flutter runs when the app starts). Until one does, the package stays
+/// pure Dart and defaults to [InMemoryNotificationAdapter] — so it tests
+/// without a platform and consumers can still inject a custom
+/// [NotificationPort].
+NotificationPort? Function()? _platformPortFactory;
+
+/// Called by a platform package at registration time to supply the real
+/// [NotificationPort] (bridged onto its native
+/// [ZuraffaNotificationsPlatform]).
+void setPlatformNotificationPortFactory(NotificationPort Function() factory) {
+  _platformPortFactory = factory;
+}
+
+/// The default [NotificationPort] when the caller injects none: the
+/// platform package's real adapter if one registered, otherwise the
+/// in-memory default.
+NotificationPort _defaultNotificationPort() =>
+    _platformPortFactory?.call() ?? InMemoryNotificationAdapter();
+
 /// Registers the notification stack onto [getIt].
 void registerNotificationDependencies(
   GetIt getIt, {
@@ -151,7 +175,7 @@ void registerNotificationDependencies(
 }) {
   getIt
     ..registerLazySingleton<NotificationPort>(
-      () => port ?? InMemoryNotificationAdapter(),
+      () => port ?? _defaultNotificationPort(),
     )
     ..registerLazySingleton<NotificationInboxService>(
       () =>

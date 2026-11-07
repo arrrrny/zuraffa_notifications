@@ -1,3 +1,8 @@
+## 7.3.8 - 2026-11-07
+
+- `NotificationService` now defaults to a platform `NotificationPort` via `setPlatformNotificationPortFactory`, the same pattern `PermissionService` uses: a federated platform package calls it from `registerWith()` and any app gets the real OS adapter without wiring one by hand. Until then the package stays pure Dart and defaults to `InMemoryNotificationAdapter` (tests, custom ports).
+- Bump `zuraffa_permissions` to ^7.3.8 (the factory fix the permission gate needs).
+
 ## 7.3.7 - 2026-11-07
 
 - Mono-version fleet alignment to 7.3.7; internal dependencies refreshed; xml override 7.1.0.

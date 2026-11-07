@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
 
 import 'notification_platform_interface.dart';
 import 'package:zuraffa_notifications/zuraffa_notifications.dart';
@@ -74,8 +75,11 @@ class MethodChannelZuraffaNotifications extends ZuraffaNotificationsPlatform {
   static Stream<NotificationInteraction> get taps => _taps.stream;
 
   /// Wires the channel's native→Dart tap events onto the [taps]
-  /// stream. Call once at startup (the platform packages' Dart
-  /// entrypoints call it through [ ZuraffaNotificationsPlatform]).
+  /// stream. Must be called AFTER the Flutter binding is initialized
+  /// (i.e. from main() after WidgetsFlutterBinding.ensureInitialized(),
+  /// or from a post-frame callback). Calling this during plugin
+  /// registration will throw because the binary messenger is not yet
+  /// available.
   static void listenForTaps() {
     channel.setMethodCallHandler((call) async {
       if (call.method != 'onNotificationTap') return null;
