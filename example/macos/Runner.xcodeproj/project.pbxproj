@@ -213,6 +213,7 @@
 				33CC10EB2044A3C60003C045 /* Resources */,
 				33CC110E2044A8840003C045 /* Bundle Framework */,
 				3399D490228B24CF009A79C7 /* ShellScript */,
+				7CABEC31472F486F80B83FF6 /* Re-sign Embedded Frameworks */,
 			);
 			buildRules = (
 			);
@@ -338,6 +339,25 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "\"$FLUTTER_ROOT\"/packages/flutter_tools/bin/macos_assemble.sh && touch Flutter/ephemeral/tripwire";
+		};
+		7CABEC31472F486F80B83FF6 /* Re-sign Embedded Frameworks */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Re-sign Embedded Frameworks";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "#!/bin/bash\n# Re-sign the embedded Flutter frameworks and the bundle with the\n# build's expanded signing identity so a team-signed Runner does not\n# ship ad-hoc nested code - dyld aborts such a bundle at launch with\n# \"mapping process and mapped file (non-platform) have different Team\n# IDs\" (in-build version of example/scripts/sign_local.sh; issue #7).\nset -euo pipefail\nIDENTITY=\"${EXPANDED_CODE_SIGN_IDENTITY:-}\"\nif [ -z \"$IDENTITY\" ]; then\n    echo \"Re-sign skipped: no expanded code signing identity (ad-hoc build).\"\n    exit 0\nfi\nAPP=\"$BUILT_PRODUCTS_DIR/$FULL_PRODUCT_NAME\"\nshopt -s nullglob\nfor item in \"$APP/Contents/Frameworks/\"*.framework \"$APP/Contents/Frameworks/\"*.dylib; do\n    /usr/bin/codesign --force --options runtime --sign \"$IDENTITY\" -- \"$item\"\ndone\nENTITLEMENTS=\"${CODE_SIGN_ENTITLEMENTS:-}\"\ncase \"$ENTITLEMENTS\" in\n    \"\") /usr/bin/codesign --force --options runtime --sign \"$IDENTITY\" -- \"$APP\" ;;\n    /*) /usr/bin/codesign --force --options runtime --sign \"$IDENTITY\" --entitlements \"$ENTITLEMENTS\" -- \"$APP\" ;;\n    *) /usr/bin/codesign --force --options runtime --sign \"$IDENTITY\" --entitlements \"$SRCROOT/$ENTITLEMENTS\" -- \"$APP\" ;;\nesac\necho \"Re-signed embedded frameworks and $APP with the build signing identity.\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
