@@ -1,6 +1,14 @@
-import Flutter
+// The macOS Flutter engine exposes its API as the `FlutterMacOS` module;
+// `import Flutter` is the iOS name and does not resolve in a macOS target
+// (issue #6). The two are source-compatible for everything this plugin uses.
+import FlutterMacOS
 import UserNotifications
+// UIKit is iOS-only: importing it unconditionally made the macOS target
+// uncompilable (issue #6). The platform-specific call sites below already
+// branch on canImport, so the guard here is all the macOS build needs.
+#if canImport(UIKit)
 import UIKit
+#endif
 
 /// The iOS/macOS implementation of zuraffa_notifications: real
 /// UNUserNotificationCenter — immediate posting, cancellation, pending
@@ -10,16 +18,22 @@ import UIKit
 public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
   private static let channelName = "zuraffa_notifications"
 
-  private static var channel: FlutterMethodChannel?
+  // `fileprivate`, not `private`: NotificationTapDelegate in this file reads
+  // it to forward taps, and a `private` static is invisible to it (issue #6).
+  fileprivate static var channel: FlutterMethodChannel?
 
   public static func register(with registrar: FlutterPluginRegistrar) {
     let channel = FlutterMethodChannel(
       name: channelName,
-      binaryMessenger: registrar.messenger()
+      // macOS exposes the messenger as a property; `messenger()` is the
+      // iOS spelling and does not compile against FlutterMacOS (issue #6).
+      binaryMessenger: registrar.messenger
     )
     let instance = ZuraffaNotificationsPlugin()
     registrar.addMethodCallDelegate(instance, channel: channel)
-    channel = channel
+    // Qualified: the local `channel` above shadows the static, so a bare
+    // assignment was writing the `let` to itself (issue #6).
+    ZuraffaNotificationsPlugin.channel = channel
 
     // Tap forwarding: the plugin proxies the notification center's
     // delegate so foreground presentation and background taps both
@@ -277,11 +291,15 @@ public class NotificationTapDelegate: NSObject,
       @escaping (UNNotificationPresentationOptions) -> Void
   ) {
     if let previous = previousDelegate {
-      previous.userNotificationCenter(
+      // UNUserNotificationCenterDelegate's methods are @objc optional, so the
+      // witness is an optional function: optional chaining yields nil when the
+      // proxy does not implement it, and this plugin then presents itself
+      // (issue #6 — the previous bare call did not compile on macOS).
+      let handled: Void? = previous.userNotificationCenter?(
         center, willPresent: notification,
         withCompletionHandler: completionHandler
       )
-      return
+      if handled != nil { return }
     }
     if #available(iOS 14.0, macOS 11.0, *) {
       completionHandler([.banner, .list, .sound])
@@ -296,11 +314,14 @@ public class NotificationTapDelegate: NSObject,
     withCompletionHandler completionHandler: @escaping () -> Void
   ) {
     // A coexisting plugin's delegate (if any) handles the response;
-    // the completion handler fires exactly once, through it.
-    if let previous = previousDelegate {
-      previous.userNotificationCenter(
+    // the completion handler fires exactly once, through it. Optional
+    // chaining because the delegate method is @objc optional (issue #6).
+    if let previous = previousDelegate,
+      previous.userNotificationCenter?(
         center, didReceive: response, withCompletionHandler: completionHandler
-      )
+      ) != nil
+    {
+      // handled by the proxy
     } else {
       completionHandler()
     }
