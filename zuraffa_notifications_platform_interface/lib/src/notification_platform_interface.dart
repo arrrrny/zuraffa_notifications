@@ -45,7 +45,10 @@ abstract final class NotificationImportanceWire {
 /// Channel protocol (method → arguments → result):
 /// - `showNotification` → the notification map (id, title, body,
 ///   subtitle?, category?, deeplink?, payload?, importance,
-///   scheduledAt?) → `null`.
+///   scheduledAt?, actions?) → `null`. `actions`, when present, is a
+///   list of action maps (id, title, opensApp, textInput,
+///   placeholder?) presented as native notification buttons (or OS
+///   text-input quick replies when textInput is true).
 /// - `cancelNotification` → `[String id]` → `bool`.
 /// - `cancelAllNotifications` → none → `null`.
 /// - `getPendingNotifications` → none → `List<Map<Object?, Object?>>`.
@@ -57,7 +60,9 @@ abstract final class NotificationImportanceWire {
 /// - `tapsReady` → none → `null` — Dart's tap handler is live; native
 ///   flushes any cold-start tap it buffered before the isolate was up.
 /// - `onNotificationTap` (native → Dart) → tap map (id, actionId?,
-///   deeplink?) — the plugins invoke it when the user taps.
+///   deeplink?, text?) — the plugins invoke it when the user taps;
+///   `text` carries what the user typed into a text-input action
+///   (absent for plain body taps and plain action buttons).
 abstract class ZuraffaNotificationsPlatform extends PlatformInterface {
   /// Constructs a platform interface.
   ZuraffaNotificationsPlatform() : super(token: _token);
