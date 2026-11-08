@@ -2,34 +2,7 @@ import '../../domain/entities/enums/notification_importance.dart';
 import '../../domain/permission/notification_port.dart';
 import '../permission/in_memory_notification_adapter.dart';
 
-/// A tappable action button on a notification (v2).
-class NotificationAction {
-  /// The action id delivered back on tap.
-  final String id;
-
-  /// The button label.
-  final String title;
-
-  /// Whether tapping the action opens the app (false = background).
-  final bool opensApp;
-
-  const NotificationAction({
-    required this.id,
-    required this.title,
-    this.opensApp = true,
-  });
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is NotificationAction &&
-          other.id == id &&
-          other.title == title &&
-          other.opensApp == opensApp;
-
-  @override
-  int get hashCode => Object.hash(id, title, opensApp);
-}
+export '../../domain/entities/notification_action/notification_action.dart';
 
 /// A user interaction with a notification (v2 callback surface).
 class NotificationInteraction {
@@ -38,6 +11,10 @@ class NotificationInteraction {
 
   /// The action id tapped, or `'default'` for the notification body.
   final String actionId;
+
+  /// The text the user typed into a text-input action (null for plain
+  /// body taps and plain action buttons).
+  final String? text;
 
   /// The deeplink the notification carries (what the app should
   /// navigate to); null when the notification had none.
@@ -50,6 +27,7 @@ class NotificationInteraction {
     required this.notificationId,
     required this.actionId,
     this.deeplink,
+    this.text,
     required this.timestamp,
   });
 }
