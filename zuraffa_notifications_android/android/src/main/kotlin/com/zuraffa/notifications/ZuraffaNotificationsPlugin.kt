@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.RemoteInput
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
@@ -26,10 +27,15 @@ import io.flutter.plugin.common.MethodChannel.Result
  *
  * Channel protocol (mirrors the Dart platform interface):
  *  - showNotification → map(id, title, body, subtitle?, category?,
- *    deeplink?, payload?, importance, scheduledAt?) → posts immediately
- *    (scheduledAt is accepted but deferred to the OS alarm integration;
- *    v1 posts immediately so the permission-gated flow ships
- *    end-to-end)
+ *    deeplink?, payload?, importance, scheduledAt?, actions?) → posts
+ *    immediately (scheduledAt is accepted but deferred to the OS alarm
+ *    integration; v1 posts immediately so the permission-gated flow
+ *    ships end-to-end). actions, when present, adds notification action
+ *    buttons (list of id, title, opensApp, textInput, placeholder?);
+ *    textInput actions present the OS quick-reply RemoteInput. v1
+ *    degradation: every action opens the app (opensApp=false is
+ *    honored on iOS/macOS; the Android background-receiver path is
+ *    deferred).
  *  - cancelNotification → id → bool
  *  - cancelAllNotifications → cancels everything this app posted
  *  - getPendingNotifications → active notifications (API 23+)
@@ -41,7 +47,9 @@ import io.flutter.plugin.common.MethodChannel.Result
  *    notification `number` on the next post)
  *  - tapsReady → null → null (Dart's listenForTaps() is live; flush
  *    the cold-start tap buffered in onAttachedToActivity)
- *  - onNotificationTap (native → Dart) → map(id, actionId, deeplink)
+ *  - onNotificationTap (native → Dart) → map(id, actionId, deeplink,
+ *    text?) — text carries what the user typed into a text-input
+ *    action (null for plain taps)
  */
 class ZuraffaNotificationsPlugin :
     FlutterPlugin,
@@ -58,6 +66,8 @@ class ZuraffaNotificationsPlugin :
         private const val EXTRA_NOTIFICATION_ID = "zuraffa_notification_id"
         private const val EXTRA_DEEPLINK = "zuraffa_deeplink"
         private const val EXTRA_ACTION_ID = "zuraffa_action_id"
+        // The RemoteInput key a text-input action's typed text rides.
+        private const val REMOTE_INPUT_KEY = "zuraffa_text"
         // Importance wire values.
         private const val IMPORTANCE_UNSPECIFIED = "unspecified"
         private const val IMPORTANCE_LOW = "low"
@@ -80,6 +90,10 @@ class ZuraffaNotificationsPlugin :
     // set is the fallback below).
     private val postedIds = mutableSetOf<Int>()
     private val idAssignment = mutableMapOf<String, Int>()
+    // Distinct PendingIntent request codes per (notification, action)
+    // pair — drawn from the same counter as notification ids so they
+    // can never collide.
+    private val actionRequestCodes = mutableMapOf<String, Int>()
     private var nextNotificationId = DEFAULT_NOTIFICATION_ID
 
     // The badge count applied to every subsequent notification (Android
@@ -183,12 +197,14 @@ class ZuraffaNotificationsPlugin :
     /** The tap map an intent carries, or null when it carries none. */
     private fun extractTap(intent: Intent?): Map<String, Any?>? {
         val id = intent?.getStringExtra(EXTRA_NOTIFICATION_ID) ?: return null
+        val remoteResults = RemoteInput.getResultsFromIntent(intent)
         return mapOf(
             "id" to id,
             "actionId" to (
                 intent.getStringExtra(EXTRA_ACTION_ID) ?: "default"
                 ),
             "deeplink" to intent.getStringExtra(EXTRA_DEEPLINK),
+            "text" to remoteResults?.getCharSequence(REMOTE_INPUT_KEY)?.toString(),
         )
     }
 
@@ -258,6 +274,46 @@ class ZuraffaNotificationsPlugin :
             builder.setContentIntent(contentIntent)
         }
 
+        // Action buttons: each opens the launcher activity carrying its
+        // action id (v1 degradation: opensApp=false still opens the app;
+        // the background-receiver path is deferred). textInput actions
+        // add the OS quick-reply RemoteInput whose typed text rides the
+        // tap back to Dart.
+        @Suppress("UNCHECKED_CAST")
+        val actions = (map["actions"] as? List<Map<String, Any?>>)
+            ?: emptyList()
+        for (action in actions) {
+            val actionId = "${action["id"] ?: continue}"
+            val actionTitle = "${action["title"] ?: actionId}"
+            val actionIntent = context.packageManager
+                .getLaunchIntentForPackage(context.packageName) ?: continue
+            actionIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            actionIntent.putExtra(EXTRA_NOTIFICATION_ID, id)
+            if (deeplink != null) {
+                actionIntent.putExtra(EXTRA_DEEPLINK, deeplink)
+            }
+            actionIntent.putExtra(EXTRA_ACTION_ID, actionId)
+            val actionPendingIntent = PendingIntent.getActivity(
+                context,
+                actionRequestCodeFor(id, actionId),
+                actionIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            val actionBuilder = NotificationCompat.Action.Builder(
+                android.R.drawable.ic_dialog_info,
+                actionTitle,
+                actionPendingIntent,
+            )
+            if (action["textInput"] == true) {
+                actionBuilder.addRemoteInput(
+                    RemoteInput.Builder(REMOTE_INPUT_KEY)
+                        .setLabel(action["placeholder"]?.toString() ?: actionTitle)
+                        .build()
+                )
+            }
+            builder.addAction(actionBuilder.build())
+        }
+
         try {
             NotificationManagerCompat.from(context).notify(notificationId, builder.build())
             postedIds.add(notificationId)
@@ -279,6 +335,7 @@ class ZuraffaNotificationsPlugin :
     private fun cancelNotification(id: String): Boolean {
         val context = applicationContext ?: return false
         val notificationId = idAssignment.remove(id) ?: return false
+        actionRequestCodes.keys.removeAll { it.startsWith("$id|") }
         NotificationManagerCompat.from(context).cancel(notificationId)
         postedIds.remove(notificationId)
         return true
@@ -381,6 +438,12 @@ class ZuraffaNotificationsPlugin :
         val assigned = nextNotificationId++
         idAssignment[id] = assigned
         return assigned
+    }
+
+    /** Unique PendingIntent request code per (notification, action). */
+    private fun actionRequestCodeFor(id: String, actionId: String): Int {
+        val key = "$id|$actionId"
+        return actionRequestCodes.getOrPut(key) { nextNotificationId++ }
     }
 
     private fun reverseIdLookup(notificationId: Int): String {
