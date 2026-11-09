@@ -8,6 +8,14 @@ import 'package:zuraffa_notifications_platform_interface/zuraffa_notifications_p
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  setUp(() {
+    // Bind the channel implementation — in a bare test environment no
+    // platform package runs registerWith, so the adapter would otherwise
+    // default to the no-op DefaultZuraffaNotificationsPlatform and the
+    // show-path tests never reach the mocked channel (issue #12).
+    ZuraffaNotificationsPlatform.instance = MethodChannelZuraffaNotifications();
+  });
+
   tearDown(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
