@@ -10,16 +10,21 @@
 # the matching `dart pub publish` (see PUBLISH.md, mono-version policy: the
 # whole fleet moves together) has actually landed on the registry.
 #
-# "Resolvable" means the exact version exists in the registry's version list
-# (the same check `flutter pub get` performs against `^X.Y.Z`), not merely
-# that the package exists. A package missing from the registry entirely is
-# also a failure — that is the first-publish case of the same hole.
+# "Resolvable" means stricter than what `pub get` does for dependencies: the
+# pubspec's exact `version:` string must exist in the registry's version list
+# (`pub get` resolves a `^X.Y.Z` dependency to any registry version in the
+# range), not merely that the package exists. A package missing from the
+# registry entirely is also a failure — that is the first-publish case of the
+# same hole.
 name: publish-gate
 
 on:
   push:
     branches: [main]
   pull_request:
+    paths:
+      - '**/pubspec.yaml'
+      - '.github/workflows/publish-gate.yml'
 
 permissions:
   contents: read
@@ -28,13 +33,17 @@ jobs:
   registry-resolvable:
     name: pubspec version resolvable on pub.dev
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: publish-gate-${{ github.ref }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v4
 
       - name: Check every publishable pubspec against the registry
         run: |
           python3 - <<'PY'
-          import json, pathlib, re, sys, urllib.request, urllib.error
+          import json, pathlib, re, sys, time, urllib.request, urllib.error
 
           failures = []
           for pubspec in sorted(pathlib.Path(".").rglob("pubspec.yaml")):
@@ -44,7 +53,7 @@ jobs:
                   continue
               text = pubspec.read_text()
               # Dev-only surfaces (example apps) opt out of publishing.
-              if re.search(r"^publish_to:\s*none", text, re.M):
+              if re.search(r"^publish_to:\s*['\"]?none['\"]?\s*$", text, re.M):
                   print(f"skip (publish_to: none): {path}")
                   continue
               name = re.search(r"^name:\s*(\S+)", text, re.M)
@@ -52,19 +61,38 @@ jobs:
               if not name or not version:
                   failures.append(f"{path}: missing name/version — not a valid pubspec")
                   continue
-              pkg, ver = name.group(1), version.group(1)
+              pkg = name.group(1)
+              ver = version.group(1).strip("\"'")
               url = f"https://pub.dev/api/packages/{pkg}"
-              try:
-                  with urllib.request.urlopen(url, timeout=30) as res:
-                      data = json.load(res)
-              except urllib.error.HTTPError as e:
-                  if e.code == 404:
+              # Transient registry failures (429/5xx, connect blips) are retried;
+              # 404 is an immediate failure — it is the signal, not noise.
+              data = None
+              http_err = None
+              for attempt in range(3):
+                  try:
+                      with urllib.request.urlopen(url, timeout=30) as res:
+                          data = json.load(res)
+                      break
+                  except urllib.error.HTTPError as e:
+                      if e.code in {429, 500, 502, 503, 504} and attempt < 2:
+                          time.sleep(5 * (attempt + 1))
+                          continue
+                      http_err = e.code
+                      break
+                  except (urllib.error.URLError, TimeoutError) as e:
+                      if attempt < 2:
+                          time.sleep(5 * (attempt + 1))
+                          continue
+                      failures.append(f"{path}: registry unreachable for {pkg} ({e})")
+                      break
+              if data is None:
+                  if http_err == 404:
                       failures.append(
                           f"{path}: {pkg} {ver} is not published on pub.dev at all "
                           f"— publish it per PUBLISH.md before merging"
                       )
-                      continue
-                  failures.append(f"{path}: registry lookup for {pkg} failed (HTTP {e.code})")
+                  elif http_err is not None:
+                      failures.append(f"{path}: registry lookup for {pkg} failed (HTTP {http_err})")
                   continue
               versions = [v["version"] for v in data["versions"]]
               if ver not in versions:
