@@ -94,6 +94,10 @@ class ZuraffaNotificationsPlugin :
     // pair — drawn from the same counter as notification ids so they
     // can never collide.
     private val actionRequestCodes = mutableMapOf<String, Int>()
+    // Actions per posted notification id — StatusBarNotification extras
+    // do not expose them, so they ride this sidecar to make pending()/
+    // delivered() round-trip actions the way iOS/macOS do.
+    private val activeActions = mutableMapOf<Int, List<Map<String, Any?>>>()
     private var nextNotificationId = DEFAULT_NOTIFICATION_ID
 
     // The badge count applied to every subsequent notification (Android
@@ -313,6 +317,9 @@ class ZuraffaNotificationsPlugin :
             }
             builder.addAction(actionBuilder.build())
         }
+        if (actions.isNotEmpty()) {
+            activeActions[notificationId] = actions
+        }
 
         try {
             NotificationManagerCompat.from(context).notify(notificationId, builder.build())
@@ -336,6 +343,7 @@ class ZuraffaNotificationsPlugin :
         val context = applicationContext ?: return false
         val notificationId = idAssignment.remove(id) ?: return false
         actionRequestCodes.keys.removeAll { it.startsWith("$id|") }
+        activeActions.remove(notificationId)
         NotificationManagerCompat.from(context).cancel(notificationId)
         postedIds.remove(notificationId)
         return true
@@ -346,6 +354,8 @@ class ZuraffaNotificationsPlugin :
         NotificationManagerCompat.from(context).cancelAll()
         postedIds.clear()
         idAssignment.clear()
+        actionRequestCodes.clear()
+        activeActions.clear()
     }
 
     // ------------------------------------------------------------------
@@ -372,6 +382,7 @@ class ZuraffaNotificationsPlugin :
                 "body" to (extras.getCharSequence(
                     android.app.Notification.EXTRA_TEXT,
                 )?.toString() ?: ""),
+                "actions" to activeActions[statusBar.id],
                 "importance" to IMPORTANCE_DEFAULT,
             )
         }

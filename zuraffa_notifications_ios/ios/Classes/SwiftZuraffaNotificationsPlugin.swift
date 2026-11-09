@@ -50,11 +50,13 @@ public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
       let id = (call.arguments as? String) ?? ""
       center.removePendingNotificationRequests(withIdentifiers: [id])
       center.removeDeliveredNotifications(withIdentifiers: [id])
+      pruneActionCategory("__zuraffa_actions_\(id)", center: center)
       result(true)
 
     case "cancelAllNotifications":
       center.removeAllPendingNotificationRequests()
       center.removeAllDeliveredNotifications()
+      pruneActionCategories(center: center)
       result(nil)
 
     case "getPendingNotifications":
@@ -123,18 +125,11 @@ public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
     if let subtitle = subtitle, !subtitle.isEmpty {
       content.subtitle = subtitle
     }
-    if let category = category, !category.isEmpty {
-      content.categoryIdentifier = category
-      registerCategory(
-        [
-          "id": category, "name": category, "importance": "default",
-        ],
-        actions: actions,
-        center: center
-      )
-    } else if !actions.isEmpty {
-      // Actions without a caller category: give the notification its
-      // own category — UN actions hang off categories, not requests.
+    if !actions.isEmpty {
+      // Actions hang off categories, not requests — and the category
+      // registry is last-writer-wins per id, so re-registering a caller
+      // category here would silently swap its action set. Always give
+      // an actioned notification its own per-notification category.
       let actionCategoryId = "__zuraffa_actions_\(id)"
       content.categoryIdentifier = actionCategoryId
       registerCategory(
@@ -144,6 +139,10 @@ public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
         actions: actions,
         center: center
       )
+    } else if let category = category, !category.isEmpty {
+      content.categoryIdentifier = category
+      // The caller category keeps whatever action set it was registered
+      // with via setNotificationCategories — never rewritten here.
     }
     // Deeplink + payload ride userInfo so the tap handler can hand
     // them back to Dart verbatim.
@@ -268,7 +267,7 @@ public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
           identifier: actionId,
           title: title,
           options: options,
-          textButtonTitle: title,
+          textButtonTitle: "Send",
           textInputPlaceholder: (action["placeholder"] as? String) ?? ""
         )
       }
@@ -287,6 +286,37 @@ public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
     center.setNotificationCategories(
       Array(ZuraffaNotificationsPlugin.registeredCategories.values)
     )
+  }
+
+  /// Drops the per-notification action category registered for a
+  /// notification that was just cancelled, so the registry does not
+  /// grow without bound across shows and cancels.
+  private func pruneActionCategory(
+    _ categoryId: String, center: UNUserNotificationCenter
+  ) {
+    guard
+      ZuraffaNotificationsPlugin.registeredCategories.removeValue(
+        forKey: categoryId) != nil
+    else { return }
+    center.setNotificationCategories(
+      Array(ZuraffaNotificationsPlugin.registeredCategories.values)
+    )
+  }
+
+  /// cancelAll counterpart: prunes every per-notification action
+  /// category, keeping caller-registered categories intact.
+  private func pruneActionCategories(center: UNUserNotificationCenter) {
+    let before = ZuraffaNotificationsPlugin.registeredCategories.count
+    ZuraffaNotificationsPlugin.registeredCategories.keys
+      .filter { $0.hasPrefix("__zuraffa_actions_") }
+      .forEach {
+        ZuraffaNotificationsPlugin.registeredCategories.removeValue(forKey: $0)
+      }
+    if ZuraffaNotificationsPlugin.registeredCategories.count != before {
+      center.setNotificationCategories(
+        Array(ZuraffaNotificationsPlugin.registeredCategories.values)
+      )
+    }
   }
 
   // MARK: - settings

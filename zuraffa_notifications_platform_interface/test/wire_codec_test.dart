@@ -87,6 +87,23 @@ void main() {
       expect(parsed.actions, notification.actions);
     });
 
+    test('silently skips non-map entries in the actions list', () {
+      final parsed = NotificationWireCodec.fromWireMap(const <String, Object?>{
+        'id': 'n-skip',
+        'title': 't',
+        'body': 'b',
+        'importance': 'default',
+        'actions': <Object?>[
+          {'id': 'reply', 'title': 'Reply', 'textInput': true},
+          'garbage-string',
+          42,
+        ],
+      });
+      expect(parsed.actions, hasLength(1));
+      expect(parsed.actions.single.id, 'reply');
+      expect(parsed.actions.single.textInput, isTrue);
+    });
+
     test('parses a wire map without actions into empty actions', () {
       final parsed = NotificationWireCodec.fromWireMap(const <String, Object?>{
         'id': 'n4',
@@ -113,6 +130,17 @@ void main() {
       expect(tap.deeplink, 'zikzak://inbox');
       expect(tap.text, 'Ship it');
       expect(tap.timestamp, 1731000000000);
+    });
+
+    test('an empty typed reply rides through as an empty string', () {
+      final tap = NotificationWireCodec.tapFromMap(const <Object?, Object?>{
+        'id': 'n-empty-text',
+        'actionId': 'reply',
+        'text': '',
+      }, timestampMillis: 7);
+      expect(tap.notificationId, 'n-empty-text');
+      expect(tap.actionId, 'reply');
+      expect(tap.text, '');
     });
 
     test('plain body taps keep text null and actionId default', () {
