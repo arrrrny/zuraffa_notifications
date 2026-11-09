@@ -28,6 +28,32 @@ if (await notifications.ensurePermission()) {
 }
 ```
 
+Action buttons and OS text-input quick replies ride the same call —
+the typed text comes back on the tap stream as `NotificationInteraction.text`:
+
+```dart
+await notifications.showNow(
+  id: 'agent-blocked',
+  title: 'Pierre needs your ATTENTION',
+  body: 'A blocker needs your decision',
+  deeplink: 'app://agent-inbox',
+  actions: [
+    const NotificationAction(
+      id: 'reply',
+      title: 'Reply',
+      textInput: true,
+      placeholder: 'Type the decision',
+    ),
+    const NotificationAction(id: 'ack', title: 'Ack'),
+  ],
+);
+
+MethodChannelZuraffaNotifications.taps.listen((tap) {
+  // tap.actionId == 'reply' and tap.text == what the user typed.
+  inbox.handleTap(tap);
+});
+```
+
 ## Design
 
 - **NotificationPort** — show/cancel/cancelAll/pending/delivered/setBadgeCount; platform adapters (zuraffa_notifications_android/ios/…) implement it as federated siblings.
@@ -36,7 +62,8 @@ if (await notifications.ensurePermission()) {
 - **NotificationInboxStore** — the persistence seam: `InMemoryNotificationInboxStore` (default) or `FileNotificationInboxStore` (JSON file, atomic writes — deeplinks and read state survive restarts); apps plug their own store the same way.
 - **NotificationEngagementReporter** — `VendureEngagementReporter` POSTs the event (`opened`/`read`/`read_all` + deeplink + payload) as a GraphQL mutation; override the `document` to name your project's mutation. A failing report never breaks the navigation (failures surface on `engagementFailures`).
 - **Badge** — iOS sets the real icon badge (`UNUserNotificationCenter.setBadgeCount`, pre-16 fallback), macOS the dock label; Android launcher badges are launcher-dependent, so the count rides the notification `number` and the inbox's `unreadCount`.
-- **Tap forwarding** — the native plugins invoke `onNotificationTap` (id, actionId, deeplink) onto a broadcast stream (`MethodChannelZuraffaNotifications.taps`, wired automatically at registration); route it into `inbox.handleTap` to navigate. A swipe-dismiss is filtered out natively (it is not an open), and `handleTap` fires the `opened` engagement only for the notification body (`actionId == 'default'`) — custom action buttons still navigate but are not reported as `opened`. On Android a cold-start tap (notification tapped from the launcher while the app was dead) is buffered natively and flushed once the Dart handler is up.
+- **Action rail + typed replies** — `showNow`/`showScheduled` accept `actions` (id, title, opensApp, textInput, placeholder?): iOS/macOS register `UNTextInputNotificationAction` categories, Android adds action buttons with RemoteInput quick replies. The typed text rides the tap as `text`; a text-input submission is a tap on its action, not an `opened` engagement (only `actionId == 'default'` is reported as opened).
+- **Tap forwarding** — the native plugins invoke `onNotificationTap` (id, actionId, deeplink, text?) onto a broadcast stream (`MethodChannelZuraffaNotifications.taps`, wired automatically at registration); route it into `inbox.handleTap` to navigate. A swipe-dismiss is filtered out natively (it is not an open), and `handleTap` fires the `opened` engagement only for the notification body (`actionId == 'default'`) — custom action buttons still navigate but are not reported as `opened`. On Android a cold-start tap (notification tapped from the launcher while the app was dead) is buffered natively and flushed once the Dart handler is up.
 - **iOS/macOS delegate coexistence** — the plugin acts as the `UNUserNotificationCenter` delegate to forward taps, but proxies the delegate another UN plugin (firebase_messaging, flutter_local_notifications, …) installed first: that delegate keeps receiving its callbacks. When a coexisting delegate exists it decides foreground presentation; this package's tap forwarding still runs.
 - **InMemoryNotificationAdapter** — pure-Dart scheduler + delivery log (deliverDue tick) so notification logic tests without a platform.
 - Entities generated via the zfa CLI (Zorphy); `registerNotificationDependencies` wires the stack onto GetIt.

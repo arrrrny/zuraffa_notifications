@@ -1,6 +1,7 @@
 import 'package:zuraffa_notifications/zuraffa_notifications.dart';
 
 import 'notification_platform_interface.dart';
+import 'notification_wire_codec.dart';
 
 /// Bridges the [ZuraffaNotificationsPlatform] native implementation onto
 /// the package's [NotificationPort] — apps register the real stack
@@ -21,20 +22,9 @@ class MethodChannelNotificationAdapter implements NotificationPort {
 
   @override
   Future<void> show(PendingNotification notification) async {
-    await platform.showNotification({
-      'id': notification.id,
-      'title': notification.title,
-      'body': notification.body,
-      if (notification.subtitle != null) 'subtitle': notification.subtitle,
-      if (notification.category != null) 'category': notification.category,
-      if (notification.deeplink != null) 'deeplink': notification.deeplink,
-      if (notification.payload.isNotEmpty) 'payload': notification.payload,
-      'importance': NotificationImportanceWire.fromIndex(
-        notification.importance.index,
-      ),
-      if (notification.scheduledAt != null)
-        'scheduledAt': notification.scheduledAt,
-    });
+    await platform.showNotification(
+      NotificationWireCodec.toWireMap(notification),
+    );
   }
 
   @override
@@ -59,21 +49,6 @@ class MethodChannelNotificationAdapter implements NotificationPort {
   Future<void> setBadgeCount(int count) => platform.setBadgeCount(count);
 
   static PendingNotification _fromMap(Map<String, Object?> map) {
-    return PendingNotification(
-      id: '${map['id'] ?? ''}',
-      title: '${map['title'] ?? ''}',
-      body: '${map['body'] ?? ''}',
-      subtitle: map['subtitle'] == null ? null : '${map['subtitle']}',
-      category: map['category'] == null ? null : '${map['category']}',
-      deeplink: map['deeplink'] == null ? null : '${map['deeplink']}',
-      payload: map['payload'] is Map
-          ? Map<String, Object?>.from(map['payload'] as Map)
-          : const {},
-      importance:
-          NotificationImportance.values[NotificationImportanceWire.toIndex(
-            '${map['importance'] ?? 'default'}',
-          )],
-      scheduledAt: map['scheduledAt'] is int ? map['scheduledAt'] as int : null,
-    );
+    return NotificationWireCodec.fromWireMap(map);
   }
 }

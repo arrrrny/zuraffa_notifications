@@ -71,6 +71,7 @@ class NotificationService {
     String? deeplink,
     Map<String, Object?> payload = const {},
     NotificationImportance importance = NotificationImportance.default_,
+    List<NotificationAction> actions = const [],
   }) async {
     if (!await ensurePermission()) return false;
     final notification = PendingNotification(
@@ -82,6 +83,7 @@ class NotificationService {
       deeplink: deeplink,
       payload: payload,
       importance: importance,
+      actions: actions,
     );
     await port.show(notification);
     await inbox?.ingest(notification);
@@ -103,6 +105,7 @@ class NotificationService {
     String? deeplink,
     Map<String, Object?> payload = const {},
     NotificationImportance importance = NotificationImportance.default_,
+    List<NotificationAction> actions = const [],
   }) async {
     if (!await ensurePermission()) return false;
     final notification = PendingNotification(
@@ -115,6 +118,7 @@ class NotificationService {
       payload: payload,
       importance: importance,
       scheduledAt: scheduledAt,
+      actions: actions,
     );
     await port.show(notification);
     return true;

@@ -1,4 +1,5 @@
 import '../../domain/entities/enums/notification_importance.dart';
+import '../entities/notification_action/notification_action.dart';
 
 /// A notification prepared for delivery.
 class PendingNotification {
@@ -30,6 +31,10 @@ class PendingNotification {
   /// Optional epoch-ms when the notification should fire (null = now).
   final int? scheduledAt;
 
+  /// Action buttons (and text-input quick replies) the notification
+  /// presents (empty = none).
+  final List<NotificationAction> actions;
+
   const PendingNotification({
     required this.id,
     required this.title,
@@ -40,6 +45,7 @@ class PendingNotification {
     this.payload = const {},
     this.importance = NotificationImportance.default_,
     this.scheduledAt,
+    this.actions = const [],
   });
 }
 

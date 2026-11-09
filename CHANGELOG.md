@@ -1,3 +1,10 @@
+## 7.4.0 - 2026-11-08
+
+- Text-input notification actions (#9): `NotificationAction` gains `textInput` + `placeholder` and moves to the domain layer (`domain/entities/notification_action/`); `PendingNotification`, `showNow` and `showScheduled` accept `actions`; the typed text rides the tap stream as `NotificationInteraction.text`.
+- Platform interface 7.4.0: new `NotificationWireCodec` owns the MethodChannel payload both ways (`actions` on `showNotification`, `text` on `onNotificationTap`); the method-channel classes are thin delegates over it, so the wire contract is verifiable in pure Dart. Protocol docs updated; `actions_wire_test` + `wire_codec_test` exercise the real adapter (flutter_test on CI; the codec verified 38/38 in-sandbox via a relative-import kernel driver).
+- Native: iOS/macOS register `UNTextInputNotificationAction` categories — a per-notification category when the caller gives none, with a registry that preserves coexisting categories (`setNotificationCategories` replaces the whole set) — and forward `userText` on the tap; Android adds action buttons via PendingIntents (distinct request codes from the same counter as notification ids) with RemoteInput quick replies read back in `extractTap` (v1 degradation: every action opens the app on Android; `opensApp: false` is honored on iOS/macOS, the Android background-receiver path is deferred).
+- Mono-version fleet alignment to 7.4.0.
+
 ## 7.3.8 - 2026-11-07
 
 - `NotificationService` now defaults to a platform `NotificationPort` via `setPlatformNotificationPortFactory`, the same pattern `PermissionService` uses: a federated platform package calls it from `registerWith()` and any app gets the real OS adapter without wiring one by hand. Until then the package stays pure Dart and defaults to `InMemoryNotificationAdapter` (tests, custom ports).

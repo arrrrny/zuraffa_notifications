@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
 
 import 'notification_platform_interface.dart';
+import 'notification_wire_codec.dart';
 import 'package:zuraffa_notifications/zuraffa_notifications.dart';
 
 /// The MethodChannel client half for notifications — the native
@@ -68,7 +69,8 @@ class MethodChannelZuraffaNotifications extends ZuraffaNotificationsPlatform {
   /// The stream of notification taps the native plugins forward as
   /// `onNotificationTap` invocations. Subscribe and route each
   /// interaction into [NotificationInboxService.handleTap] (or your
-  /// own router).
+  /// own router). Taps on text-input actions surface the typed text
+  /// as [NotificationInteraction.text].
   static final StreamController<NotificationInteraction> _taps =
       StreamController.broadcast();
 
@@ -85,15 +87,10 @@ class MethodChannelZuraffaNotifications extends ZuraffaNotificationsPlatform {
       if (call.method != 'onNotificationTap') return null;
       final args = call.arguments;
       if (args is Map) {
-        final map = <String, Object?>{
-          for (final e in args.entries) '${e.key}': e.value,
-        };
         _taps.add(
-          NotificationInteraction(
-            notificationId: '${map['id'] ?? ''}',
-            actionId: '${map['actionId'] ?? 'default'}',
-            deeplink: map['deeplink'] == null ? null : '${map['deeplink']}',
-            timestamp: DateTime.now().millisecondsSinceEpoch,
+          NotificationWireCodec.tapFromMap(
+            args,
+            timestampMillis: DateTime.now().millisecondsSinceEpoch,
           ),
         );
       }
