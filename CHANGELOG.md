@@ -1,3 +1,7 @@
+## 7.4.1 - 2026-11-11
+
+Fleet release 7.4.1: core adds zfa tunnel (Cloudflare-hosted MCP servers), MCP streamable-HTTP transport with usecase tools, blocking lifecycle hooks (#2032), typed tool param coercion (#2061); whole fleet mono-aligned to 7.4.1.
+
 ## 7.4.0 - 2026-11-08
 
 - Text-input notification actions (#9): `NotificationAction` gains `textInput` + `placeholder` and moves to the domain layer (`domain/entities/notification_action/`); `PendingNotification`, `showNow` and `showScheduled` accept `actions`; the typed text rides the tap stream as `NotificationInteraction.text`.
