@@ -34,7 +34,10 @@ PAIRS=(
   "zuraffa_permissions_macos=../../zuraffa_permissions/packages/zuraffa_permissions_macos"
 )
 
-restore() { git -C "$ROOT" checkout -q -- example/pubspec.yaml example/pubspec.lock 2>/dev/null || true; }
+restore() {
+  git -C "$ROOT" checkout -q -- example/pubspec.yaml 2>/dev/null || true
+  git -C "$ROOT" checkout -q -- example/pubspec.lock 2>/dev/null || true
+}
 trap restore EXIT
 
 python3 - "$ROOT/example/pubspec.yaml" "${PAIRS[@]}" <<'PY'
@@ -50,10 +53,14 @@ start = next((i for i, ln in enumerate(lines) if re.match(r"^dependency_override
 if start is None:
     lines.append("dependency_overrides:")
     start, end = len(lines) - 1, len(lines)
+    kept = []
 else:
     end = next((j for j in range(start + 1, len(lines))
                 if lines[j].strip() and not re.match(r"^[ \t#]", lines[j])), len(lines))
-body = []
+    # keep the section's existing entries (fleet xml pin et al) — only the
+    # sibling entries are transient
+    kept = [ln for ln in lines[start + 1:end] if ln.strip()]
+body = kept[:]
 for d, p in deps.items():
     body += [f"  {d}:", f"    path: {p}"]
 open(path, "w").write("\n".join(lines[:start + 1] + body + [""] + lines[end:]))
