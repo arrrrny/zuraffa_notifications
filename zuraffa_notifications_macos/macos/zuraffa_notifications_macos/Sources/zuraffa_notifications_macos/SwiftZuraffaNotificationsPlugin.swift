@@ -282,7 +282,7 @@ public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
           identifier: actionId,
           title: title,
           options: options,
-          textButtonTitle: "Send",
+          textInputButtonTitle: "Send",
           textInputPlaceholder: (action["placeholder"] as? String) ?? ""
         )
       }
@@ -299,7 +299,7 @@ public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
       options: []
     )
     center.setNotificationCategories(
-      Array(ZuraffaNotificationsPlugin.registeredCategories.values)
+      Set(ZuraffaNotificationsPlugin.registeredCategories.values)
     )
   }
 
@@ -314,7 +314,7 @@ public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
         forKey: categoryId) != nil
     else { return }
     center.setNotificationCategories(
-      Array(ZuraffaNotificationsPlugin.registeredCategories.values)
+      Set(ZuraffaNotificationsPlugin.registeredCategories.values)
     )
   }
 
@@ -329,7 +329,7 @@ public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
       }
     if ZuraffaNotificationsPlugin.registeredCategories.count != before {
       center.setNotificationCategories(
-        Array(ZuraffaNotificationsPlugin.registeredCategories.values)
+        Set(ZuraffaNotificationsPlugin.registeredCategories.values)
       )
     }
   }
@@ -431,7 +431,7 @@ public class NotificationTapDelegate: NSObject,
       "actionId": actionId,
       "deeplink": content.userInfo["deeplink"] as? String,
     ]
-    if let textResponse = response as? UNTextInputNotificationActionResponse {
+    if let textResponse = response as? UNTextInputNotificationResponse {
       tap["text"] = textResponse.userText
     }
     // Delegate callbacks run on a secondary queue; the channel
