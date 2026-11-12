@@ -1,5 +1,5 @@
-// The macOS Flutter engine exposes its API as the `FlutterMacOS` module;
-// `import Flutter` is the iOS name and does not resolve in a macOS target
+// The macOS Flutter engine exposes its API as the FlutterMacOS module;
+// "import Flutter" is the iOS name and does not resolve in a macOS target
 // (issue #6). The two are source-compatible for everything this plugin uses.
 import FlutterMacOS
 import UserNotifications
@@ -14,26 +14,26 @@ import UIKit
 /// UNUserNotificationCenter — immediate posting, cancellation, pending
 /// and delivered introspection, settings launch, the app badge count,
 /// deeplink passthrough, and tap forwarding back to Dart
-/// (`onNotificationTap`) — with per-notification action buttons and
+/// (onNotificationTap) — with per-notification action buttons and
 /// OS text-input quick replies whose typed text rides the tap.
 public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
   private static let channelName = "zuraffa_notifications"
 
-  // `fileprivate`, not `private`: NotificationTapDelegate in this file reads
-  // it to forward taps, and a `private` static is invisible to it (issue #6).
+  // fileprivate, not private: NotificationTapDelegate in this file reads
+  // it to forward taps, and a private static is invisible to it (issue #6).
   fileprivate static var channel: FlutterMethodChannel?
 
   public static func register(with registrar: FlutterPluginRegistrar) {
     let channel = FlutterMethodChannel(
       name: channelName,
-      // macOS exposes the messenger as a property; `messenger()` is the
+      // macOS exposes the messenger as a property; messenger() is the
       // iOS spelling and does not compile against FlutterMacOS (issue #6).
       binaryMessenger: registrar.messenger
     )
     let instance = ZuraffaNotificationsPlugin()
     registrar.addMethodCallDelegate(instance, channel: channel)
-    // Qualified: the local `channel` above shadows the static, so a bare
-    // assignment was writing the `let` to itself (issue #6).
+    // Qualified: the local channel above shadows the static, so a bare
+    // assignment was writing the let to itself (issue #6).
     ZuraffaNotificationsPlugin.channel = channel
 
     // Tap forwarding: the plugin proxies the notification center's
@@ -54,7 +54,15 @@ public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
 
     switch call.method {
     case "showNotification":
-      guard let map = call.arguments as? [String: Any?] else {
+      // Arguments decode as a plain NSDictionary. Cast to [String: Any] and
+      // extract fields with as?, NEVER string interpolation: on the old
+      // [String: Any?] cast every value carried the dictionary's own
+      // Optional, so interpolating it rendered "Optional(<id>)" into the
+      // identity string — the per-notification action category was then
+      // registered under a double-wrapped identifier the content never
+      // carried, UNUserNotificationCenter matched nothing, and action
+      // buttons silently never rendered on macOS.
+      guard let map = call.arguments as? [String: Any] else {
         result(FlutterError(code: "bad_args", message: "Expected a map", details: nil))
         return
       }
@@ -93,7 +101,7 @@ public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
     case "registerChannel":
       // iOS categories map from the channel map; UNNotificationCategory
       // registration is idempotent per identifier.
-      guard let map = call.arguments as? [String: Any?] else {
+      guard let map = call.arguments as? [String: Any] else {
         result(nil)
         return
       }
@@ -119,13 +127,16 @@ public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
   // MARK: - show
 
   private func showNotification(
-    _ map: [String: Any?],
+    _ map: [String: Any],
     center: UNUserNotificationCenter,
     result: @escaping FlutterResult
   ) {
-    let id = "\(map["id"] ?? "")"
-    let title = "\(map["title"] ?? "")"
-    let body = "\(map["body"] ?? "")"
+    // Cast, never interpolate: string-interpolating a value out of an
+    // Optional-valued map bakes "Optional(<value>)" into the string (see
+    // handle()) and poisoned every identity comparison downstream.
+    let id = map["id"] as? String ?? ""
+    let title = map["title"] as? String ?? ""
+    let body = map["body"] as? String ?? ""
     let subtitle = map["subtitle"] as? String
     let category = map["category"] as? String
     let deeplink = map["deeplink"] as? String
@@ -252,29 +263,31 @@ public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
 
   // MARK: - categories (channel equivalent)
 
-  /// Categories registered this process. `setNotificationCategories`
+  /// Categories registered this process. setNotificationCategories
   /// replaces the whole set, so every registration carries the
   /// previously registered ones along — a per-notification category
   /// would otherwise wipe the app's other categories.
   private static var registeredCategories: [String: UNNotificationCategory] = [:]
 
-  /// Parses the wire `actions` list (id, title, opensApp, textInput,
-  /// placeholder?) into raw action maps.
-  private func parseActions(_ raw: Any?) -> [[String: Any?]] {
+  /// Parses the wire actions list (id, title, opensApp, textInput,
+  /// placeholder?) into raw action maps. Elements are cast to
+  /// [String: Any] — see handle() for why identity fields must never
+  /// travel through Optional string interpolation.
+  private func parseActions(_ raw: Any?) -> [[String: Any]] {
     guard let list = raw as? [Any] else { return [] }
-    return list.compactMap { $0 as? [String: Any?] }
+    return list.compactMap { $0 as? [String: Any] }
   }
 
   private func registerCategory(
-    _ map: [String: Any?],
-    actions: [[String: Any?]] = [],
+    _ map: [String: Any],
+    actions: [[String: Any]] = [],
     center: UNUserNotificationCenter
   ) {
-    let id = "\(map["id"] ?? "")"
+    let id = map["id"] as? String ?? ""
     guard !id.isEmpty else { return }
     let nativeActions: [UNNotificationAction] = actions.map { action in
-      let actionId = "\(action["id"] ?? "")"
-      let title = "\(action["title"] ?? action["id"] ?? "")"
+      let actionId = action["id"] as? String ?? ""
+      let title = action["title"] as? String ?? actionId
       let opensApp = action["opensApp"] as? Bool ?? true
       let options: UNNotificationActionOptions = opensApp ? [.foreground] : []
       if action["textInput"] as? Bool == true {
@@ -358,10 +371,10 @@ public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
 }
 
 /// Forwards notification presentation and taps back to Dart over the
-/// plugin channel (`onNotificationTap` → id, actionId, deeplink,
+/// plugin channel (onNotificationTap → id, actionId, deeplink,
 /// text?), and
 /// proxies any delegate another UN plugin installed first so
-/// coexisting plugins keep receiving their callbacks.
+/// coexisting plugins keep receiving its callbacks.
 public class NotificationTapDelegate: NSObject,
   UNUserNotificationCenterDelegate {
   static let shared = NotificationTapDelegate()
@@ -418,7 +431,7 @@ public class NotificationTapDelegate: NSObject,
 
     // A swipe-dismiss also arrives here, but it is not an open —
     // don't forward it as a tap (that would mark the entry read and
-    // fire a phantom `opened` engagement).
+    // fire a phantom opened engagement).
     guard response.actionIdentifier != UNNotificationDismissActionIdentifier
     else { return }
 
