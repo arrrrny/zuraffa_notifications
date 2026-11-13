@@ -86,15 +86,19 @@ Directory buildFleetFixture(Directory tmp) {
   return exampleDir;
 }
 
-/// Top-level keys of the merged `dependency_overrides:` section, in order.
+/// The `[header, end)` line range of the `dependency_overrides:` section, or
+/// null when the pubspec carries no such section. Both readers below scan this
+/// range — never the whole file — so a null-valued two-space key elsewhere in
+/// the pubspec can never misdirect the lookup, and a section-final key with no
+/// following line is out of bounds instead of a `RangeError`.
 /// Mirrors the injector's own line-based scan: keys sit at exactly two-space
 /// indent, sub-keys (`path:`) sit deeper and never match.
-List<String> overrideKeys(String pubspec) {
+(int, int)? overrideSection(String pubspec) {
   final lines = pubspec.split('\n');
   final start = lines.indexWhere(
     (l) => RegExp(r'^dependency_overrides:\s*$').hasMatch(l),
   );
-  if (start < 0) return [];
+  if (start < 0) return null;
   var end = lines.length;
   for (var j = start + 1; j < lines.length; j++) {
     if (lines[j].trim().isNotEmpty && !RegExp(r'^[ \t#]').hasMatch(lines[j])) {
@@ -102,6 +106,15 @@ List<String> overrideKeys(String pubspec) {
       break;
     }
   }
+  return (start, end);
+}
+
+/// Top-level keys of the merged `dependency_overrides:` section, in order.
+List<String> overrideKeys(String pubspec) {
+  final section = overrideSection(pubspec);
+  if (section == null) return [];
+  final lines = pubspec.split('\n');
+  final (start, end) = section;
   return lines
       .sublist(start + 1, end)
       .map((l) => RegExp(r'^  (\S[^:]*):').firstMatch(l)?.group(1))
@@ -111,13 +124,36 @@ List<String> overrideKeys(String pubspec) {
 
 /// The path value the section carries for [key], or null when the key is
 /// absent or overridden inline (`xml: 7.1.0`).
+///
+/// The key is searched for INSIDE the section range only: a two-space
+/// lookalike elsewhere in the pubspec (`dependencies:`, another section) must
+/// never answer for this one, and a key on the section's last line has no
+/// `path:` line after it within the section — an inline override, not a
+/// missing value, and not a `RangeError`.
 String? overridePath(String pubspec, String key) {
-  final keys = overrideKeys(pubspec);
-  if (!keys.contains(key)) return null;
+  final section = overrideSection(pubspec);
+  if (section == null) return null;
   final lines = pubspec.split('\n');
-  final at = lines.indexWhere(RegExp('^  $key:\\s*\$').hasMatch);
-  final value = RegExp(r'^    path: (.+)$').firstMatch(lines[at + 1]);
-  return value?.group(1);
+  final (start, end) = section;
+  final entry = RegExp('^  $key:\\s*\$');
+  for (var i = start + 1; i < end; i++) {
+    if (!entry.hasMatch(lines[i])) continue;
+    if (i + 1 >= end) return null;
+    return RegExp(r'^    path: (.+)$').firstMatch(lines[i + 1])?.group(1);
+  }
+  return null;
+}
+
+/// Whether a usable `python3` interpreter is on PATH. `Process.runSync` THROWS
+/// `ProcessException` when the binary is missing — it only reports a missing
+/// interpreter through a non-zero exit code when python3 exists but failed, so
+/// an uncaught call would crash the suite instead of skipping it.
+bool python3Usable() {
+  try {
+    return Process.runSync('python3', ['--version']).exitCode == 0;
+  } on ProcessException {
+    return false;
+  }
 }
 
 void main() {
@@ -126,9 +162,13 @@ void main() {
   final injector = extractInjector(committedScript);
 
   // `python3` is not a declared dependency of the unit suite: a missing
-  // interpreter is a skip, not a crash (same contract as test_local_ci…).
-  final python = Process.runSync('python3', ['--version']);
-  if (python.exitCode != 0) {
+  // interpreter is a SKIP, not a crash. A visible skip inside a test body —
+  // not a bare `return` from main(), which registers zero tests and reads
+  // green — is the same contract as test_local_ci_script_test.dart.
+  if (!python3Usable()) {
+    test('python3 is not available on this host', () {
+      markTestSkipped('python3 is not available on this host');
+    });
     return;
   }
 
@@ -286,4 +326,58 @@ void main() {
       );
     },
   );
+
+  // The two readers above are the tests' own instruments: a wrong path value
+  // or a crash in them reads as a failed assertion on the injector, so they
+  // are pinned against the exact shapes that used to misdirect them.
+  group('overridePath', () {
+    test('reads a path from the dependency_overrides section only', () {
+      const pubspec = '''
+name: fixture
+dependencies:
+  zuraffa_permissions: ^7.4.2
+dependency_overrides:
+  xml: 7.1.0
+  zuraffa_permissions:
+    path: ../../zuraffa_permissions/packages/zuraffa_permissions
+flutter:
+  uses-material-design: true
+''';
+      expect(
+        overridePath(pubspec, 'zuraffa_permissions'),
+        '../../zuraffa_permissions/packages/zuraffa_permissions',
+        reason:
+            'the two-space key in `dependencies:` must not answer for the '
+            'override section — the scan is confined to the section range',
+      );
+      expect(
+        overridePath(pubspec, 'xml'),
+        isNull,
+        reason: 'an inline override carries no `path:` line',
+      );
+      expect(overridePath(pubspec, 'absent'), isNull);
+    });
+
+    test('a key on the section\'s last line does not read past the section', () {
+      const pubspec = '''
+name: fixture
+dependency_overrides:
+  xml: 7.1.0
+  zuraffa_permissions:
+flutter:
+  uses-material-design: true
+''';
+      expect(
+        () => overridePath(pubspec, 'zuraffa_permissions'),
+        returnsNormally,
+        reason: 'the section-final key has no following line inside the section',
+      );
+      expect(overridePath(pubspec, 'zuraffa_permissions'), isNull);
+    });
+
+    test('a pubspec with no dependency_overrides section reads as nothing', () {
+      expect(overrideKeys('name: fixture\n'), isEmpty);
+      expect(overridePath('name: fixture\n', 'anything'), isNull);
+    });
+  });
 }
