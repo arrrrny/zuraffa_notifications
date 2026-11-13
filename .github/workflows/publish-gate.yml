@@ -81,24 +81,45 @@ jobs:
               except Exception:
                   return False
 
+          def _ambient_verifies_registry():
+              """True when the host's own configuration loads CAs AND actually
+              completes a TLS request to the registry.
+
+              A non-empty store is not proof the *registry* verifies: a
+              partial/internal-only bundle (a corporate root, no public CAs)
+              passes `cert_store_stats` and still dies in the loop below after
+              three pointless retries — a red gate for a host fact, which is
+              the failure mode #18 set out to remove. So probe the real
+              endpoint before trusting the ambient config.
+              """
+              try:
+                  if not _context_has_certs(ssl.create_default_context()):
+                      return False
+                  with urllib.request.urlopen(
+                      "https://pub.dev/api/packages/http", timeout=10
+                  ) as res:
+                      res.read(1)
+                  return True
+              except Exception:
+                  return False
+
           def _resolve_ca_bundle():
-              """Return a bundle path to export, or None when no bundle loads.
+              """Return `(ambient_ok, bundle_path)`.
 
               `ambient_ok` reports that the host's own configuration already
-              verifies TLS (so the caller must change nothing); `path` is a
-              bundle to force into SSL_CERT_FILE; both empty/None means none
-              of the candidates load and the caller must fail loudly.
+              verifies TLS to the registry (so the caller must change nothing);
+              `bundle_path` is a bundle to force into SSL_CERT_FILE; both
+              empty/None means none of the candidates load and the caller must
+              fail loudly.
               """
               # 1. The host's own default configuration, including an
               #    operator-supplied SSL_CERT_FILE / SSL_CERT_DIR. A bogus
-              #    SSL_CERT_FILE raises here (or yields no certs), which is
-              #    exactly the reported failure shape — so we fall through to
-              #    a real bundle instead of trusting it blindly.
-              try:
-                  if _context_has_certs(ssl.create_default_context()):
-                      return True, None  # ambient config already works
-              except Exception:
-                  pass
+              #    SSL_CERT_FILE raises here (or yields no certs, or verifies
+              #    nothing against the registry), which is exactly the reported
+              #    failure shape — so we fall through to a real bundle instead
+              #    of trusting it blindly.
+              if _ambient_verifies_registry():
+                  return True, None  # ambient config already works
               # 2. certifi, if the wheel is present.
               try:
                   import certifi
@@ -122,6 +143,10 @@ jobs:
           _ambient_ok, _bundle_path = _resolve_ca_bundle()
           if _bundle_path:
               os.environ["SSL_CERT_FILE"] = _bundle_path
+              # A leftover SSL_CERT_DIR would keep contributing unrelated certs
+              # alongside the bundle we just validated (OpenSSL merges both
+              # sources), so clear it and make the forced bundle authoritative.
+              os.environ.pop("SSL_CERT_DIR", None)
           elif not _ambient_ok:
               print("::error::no usable CA bundle: this python3 cannot verify "
                     "TLS to pub.dev (SSL: CERTIFICATE_VERIFY_FAILED). Re-run with "

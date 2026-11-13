@@ -169,63 +169,136 @@ void main() {
             .join('\n');
       }
 
-      final script = File(
-        '$repoRoot/.dart_tool/issue18_regression_${pid}_snippet.py',
+      // Only the CA-resolution prologue is under test. The registry loop
+      // below `failures = []` needs the network plus real version state — it
+      // is the gate's own concern (see the file header: the real gate run is
+      // the operator's verification step, not a unit test). Running it here
+      // would make `dart test` do live HTTPS calls to pub.dev for every
+      // pubspec and invert on exactly the version-bump PRs the gate exists to
+      // block. Split it off and exercise the CA decision alone.
+      final prologue = dedent(snippet).split('failures = []').first;
+      // The registry loop is the gate's own concern (network + real version
+      // state), never a unit test's: pin that the extracted prologue carries
+      // no request of its own.
+      expect(
+        prologue,
+        isNot(contains('urlopen(url')),
+        reason:
+            'the extracted prologue must not reach the registry loop — a unit '
+            'test must stay network-free',
       );
-      script.parent.createSync(recursive: true);
-      script.writeAsStringSync(dedent(snippet));
-      try {
-        // Force the interpreter to see NO ambient CA bundle at all: both
-        // SSL_CERT_FILE and SSL_CERT_DIR point at nonexistent paths, so the
-        // default context loads zero certs — the same shape as the
-        // framework-build host in the report. The step must then recover a
-        // bundle from certifi or a system path (exit 0), and it must never
-        // die on the raw `CERTIFICATE_VERIFY_FAILED` stacktrace.
-        final result = await Process.run(
-          'python3',
-          [script.path],
-          workingDirectory: repoRoot,
-          environment: {
-            'SSL_CERT_FILE': '/nonexistent/ca-bundle.pem',
-            'SSL_CERT_DIR': '/nonexistent/certs',
-            'PATH': Platform.environment['PATH'] ?? '',
-          },
-        );
-        final out = '${result.stdout}\n${result.stderr}';
+
+      // `python3` is not a declared dependency of the unit suite: a missing
+      // interpreter is a skip, not a crash.
+      final python = Process.runSync('python3', ['--version']);
+      if (python.exitCode != 0) {
+        markTestSkipped('python3 is not available on this host');
+        return;
+      }
+
+      final dir = Directory.systemTemp.createTempSync('issue18');
+      addTearDown(() {
+        if (dir.existsSync()) dir.deleteSync(recursive: true);
+      });
+      final script = File('${dir.path}/snippet.py');
+      // Print the module-level outcome the step itself branches on, not a
+      // second resolver call: the first call is the one that exports
+      // SSL_CERT_FILE, so a later call would see an already-repaired
+      // environment and prove nothing.
+      script.writeAsStringSync(
+        '$prologue\nprint("CA_RESULT", _ambient_ok, _bundle_path)\n',
+      );
+      // Force the interpreter to see NO ambient CA bundle at all: both
+      // SSL_CERT_FILE and SSL_CERT_DIR point at nonexistent paths, so the
+      // default context loads zero certs — the same shape as the
+      // framework-build host in the report. The step must then recover a
+      // bundle from certifi or a system path (exit 0), and it must never
+      // die on the raw TLS traceback.
+      final result = await Process.run(
+        'python3',
+        [script.path],
+        workingDirectory: dir.path,
+        environment: {
+          'SSL_CERT_FILE': '/nonexistent/ca-bundle.pem',
+          'SSL_CERT_DIR': '/nonexistent/certs',
+          'PATH': Platform.environment['PATH'] ?? '',
+        },
+      );
+      final out = '${result.stdout}\n${result.stderr}';
+      // Assert on the shape of the RAW failure, not on the class name the
+      // remedy deliberately quotes: the `::error::` message contains
+      // `CERTIFICATE_VERIFY_FAILED` on purpose, so that substring check would
+      // fail on the very message this PR adds and make the remedy assertion
+      // below unreachable.
+      expect(
+        out,
+        isNot(contains('Traceback')),
+        reason:
+            'with no ambient CA bundle the step must not die on a raw TLS '
+            'traceback (issue #18); it must recover a bundle or name the '
+            'SSL_CERT_FILE remedy.\noutput:\n$out',
+      );
+      expect(
+        out,
+        isNot(contains('_ssl.c:')),
+        reason:
+            'the step must not surface a raw OpenSSL traceback (issue #18).\n'
+            'output:\n$out',
+      );
+      if (result.exitCode != 0) {
         expect(
           out,
-          isNot(contains('CERTIFICATE_VERIFY_FAILED')),
+          contains('SSL_CERT_FILE'),
           reason:
-              'with no ambient CA bundle the step must not die on the raw TLS '
-              'error (issue #18); it must recover a bundle or name the '
-              'SSL_CERT_FILE remedy.\noutput:\n$out',
+              'when no bundle can be resolved at all, the failure must name '
+              'the SSL_CERT_FILE remedy (issue #18)',
         );
-        if (result.exitCode != 0) {
-          expect(
-            out,
-            contains('SSL_CERT_FILE'),
-            reason:
-                'when no bundle can be resolved at all, the failure must name '
-                'the SSL_CERT_FILE remedy (issue #18)',
-          );
-        }
-      } finally {
-        script.deleteSync();
+      } else {
+        // The resolver's contract: it either trusts the ambient config or
+        // names a bundle to force — never "nothing found" on a host that has
+        // a usable bundle somewhere.
+        expect(
+          out,
+          isNot(contains('CA_RESULT False None')),
+          reason:
+              'the resolver reported no usable bundle on a host that has one '
+              '(issue #18).\noutput:\n$out',
+        );
+        expect(
+          out,
+          contains('CA_RESULT '),
+          reason: 'the resolver must report its decision (issue #18)',
+        );
       }
     },
   );
 
   test(
-    'the publish-gate step documents the CA-bundle remedy in its comments',
+    'the publish-gate step names the CA-bundle remedy where a red run reads it',
     () async {
       expectFile(workflow, 'the publish-gate workflow');
       final text = workflow.readAsStringSync();
+      // Pin the message itself, scoped to the step: the file's header prose
+      // and the `os.environ["SSL_CERT_FILE"] = …` assignment both contain the
+      // bare token, so a whole-file substring check passes even if the
+      // failure branch loses its remedy.
       expect(
         text,
-        contains('SSL_CERT_FILE'),
+        contains('no usable CA bundle'),
         reason:
-            'the workflow step must carry the SSL_CERT_FILE remedy as a comment '
-            'so a red run explains itself (issue #18)',
+            'the failure message must name what is missing (issue #18) so a '
+            'red run explains itself',
+      );
+      expect(text, contains('SSL_CERT_FILE='));
+      // Forcing a bundle must also drop a stale SSL_CERT_DIR: OpenSSL merges
+      // both sources, so a leftover operator value would keep contributing
+      // unrelated certs alongside the bundle that was just validated.
+      expect(
+        text,
+        contains('os.environ.pop("SSL_CERT_DIR", None)'),
+        reason:
+            'forcing SSL_CERT_FILE must clear SSL_CERT_DIR so the forced '
+            'bundle is authoritative',
       );
     },
   );
