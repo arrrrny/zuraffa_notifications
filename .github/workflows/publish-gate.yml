@@ -16,6 +16,17 @@
 # range), not merely that the package exists. A package missing from the
 # registry entirely is also a failure — that is the first-publish case of the
 # same hole.
+#
+# TLS / CA bundle (issue #18): this step is a bare `python3` and the registry
+# is https. A python build that ships with no usable CA bundle — the python.org
+# framework build (cafile missing, no `certifi`) — makes every
+# `urllib.request.urlopen` die with `SSL: CERTIFICATE_VERIFY_FAILED`, which is a
+# host fact, not a repository failure. Before the loop the script resolves a
+# usable bundle itself, in this order: an operator-provided `SSL_CERT_FILE` /
+# `SSL_CERT_DIR`, the `certifi` wheel, then well-known system bundles
+# (macOS `/etc/ssl/cert.pem`, Homebrew OpenSSL, Linux ca-certificates). Only
+# when none load does it fail — and then with the `SSL_CERT_FILE=…` remedy in
+# the message instead of a raw TLS stacktrace.
 name: publish-gate
 
 on:
@@ -43,7 +54,105 @@ jobs:
       - name: Check every publishable pubspec against the registry
         run: |
           python3 - <<'PY'
-          import json, pathlib, re, sys, time, urllib.request, urllib.error
+          import json, os, pathlib, re, ssl, sys, time, urllib.request, urllib.error
+
+          # --- TLS / CA bundle (issue #18) ---------------------------------
+          # A python with no usable CA bundle (the framework build: cafile
+          # missing, no `certifi`) makes every urlopen to pub.dev fail with
+          # `SSL: CERTIFICATE_VERIFY_FAILED` — a HOST fact, not a repo failure.
+          # Resolve a usable bundle ourselves, most-specific first:
+          #   1. the ambient default context — this already honours an
+          #      operator-provided SSL_CERT_FILE / SSL_CERT_DIR, so a host whose
+          #      own configuration works needs no change,
+          #   2. the `certifi` wheel, if installed,
+          #   3. well-known system bundles.
+          # Only when none load do we fail, naming the SSL_CERT_FILE remedy.
+          def _context_has_certs(ctx):
+              try:
+                  return bool(ctx.cert_store_stats().get("x509_ca"))
+              except Exception:
+                  return False
+
+          def _bundle_loads(path):
+              try:
+                  if not path or not pathlib.Path(path).is_file():
+                      return False
+                  return _context_has_certs(ssl.create_default_context(cafile=str(path)))
+              except Exception:
+                  return False
+
+          def _ambient_verifies_registry():
+              """True when the host's own configuration loads CAs AND actually
+              completes a TLS request to the registry.
+
+              A non-empty store is not proof the *registry* verifies: a
+              partial/internal-only bundle (a corporate root, no public CAs)
+              passes `cert_store_stats` and still dies in the loop below after
+              three pointless retries — a red gate for a host fact, which is
+              the failure mode #18 set out to remove. So probe the real
+              endpoint before trusting the ambient config.
+              """
+              try:
+                  if not _context_has_certs(ssl.create_default_context()):
+                      return False
+                  with urllib.request.urlopen(
+                      "https://pub.dev/api/packages/http", timeout=10
+                  ) as res:
+                      res.read(1)
+                  return True
+              except Exception:
+                  return False
+
+          def _resolve_ca_bundle():
+              """Return `(ambient_ok, bundle_path)`.
+
+              `ambient_ok` reports that the host's own configuration already
+              verifies TLS to the registry (so the caller must change nothing);
+              `bundle_path` is a bundle to force into SSL_CERT_FILE; both
+              empty/None means none of the candidates load and the caller must
+              fail loudly.
+              """
+              # 1. The host's own default configuration, including an
+              #    operator-supplied SSL_CERT_FILE / SSL_CERT_DIR. A bogus
+              #    SSL_CERT_FILE raises here (or yields no certs, or verifies
+              #    nothing against the registry), which is exactly the reported
+              #    failure shape — so we fall through to a real bundle instead
+              #    of trusting it blindly.
+              if _ambient_verifies_registry():
+                  return True, None  # ambient config already works
+              # 2. certifi, if the wheel is present.
+              try:
+                  import certifi
+                  where = certifi.where()
+                  if _bundle_loads(where):
+                      return False, where
+              except Exception:
+                  pass
+              # 3. Well-known system bundles.
+              for sys_bundle in (
+                  "/etc/ssl/cert.pem",                    # macOS / *BSD
+                  "/etc/ssl/certs/ca-certificates.crt",   # Debian/Ubuntu
+                  "/etc/pki/tls/certs/ca-bundle.crt",     # RHEL/Fedora
+                  "/opt/homebrew/etc/openssl@3/cert.pem",  # Homebrew (arm)
+                  "/usr/local/etc/openssl@3/cert.pem",       # Homebrew (x86)
+              ):
+                  if _bundle_loads(sys_bundle):
+                      return False, sys_bundle
+              return False, None
+
+          _ambient_ok, _bundle_path = _resolve_ca_bundle()
+          if _bundle_path:
+              os.environ["SSL_CERT_FILE"] = _bundle_path
+              # A leftover SSL_CERT_DIR would keep contributing unrelated certs
+              # alongside the bundle we just validated (OpenSSL merges both
+              # sources), so clear it and make the forced bundle authoritative.
+              os.environ.pop("SSL_CERT_DIR", None)
+          elif not _ambient_ok:
+              print("::error::no usable CA bundle: this python3 cannot verify "
+                    "TLS to pub.dev (SSL: CERTIFICATE_VERIFY_FAILED). Re-run with "
+                    "SSL_CERT_FILE=/etc/ssl/cert.pem (macOS system bundle), or "
+                    "install the certifi wheel, or install your OS ca-certificates.")
+              sys.exit(1)
 
           failures = []
           for pubspec in sorted(pathlib.Path(".").rglob("pubspec.yaml")):
