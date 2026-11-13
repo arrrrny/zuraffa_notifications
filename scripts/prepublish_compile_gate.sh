@@ -61,7 +61,14 @@ else:
     # sibling entries are transient
     kept = [ln for ln in lines[start + 1:end] if ln.strip()]
 body = kept[:]
+# a key the section already overrides is committed state (the fleet's
+# sibling shape, the xml pin) — re-appending it emitted a duplicate mapping
+# key and the pub tooling crashed parsing the pubspec before any Swift
+# compiled (#20); only inject what the section does not already carry
+overridden = {m.group(1) for ln in kept if (m := re.match(r"^  (\S[^:]*):", ln))}
 for d, p in deps.items():
+    if d in overridden:
+        continue
     body += [f"  {d}:", f"    path: {p}"]
 open(path, "w").write("\n".join(lines[:start + 1] + body + [""] + lines[end:]))
 PY
