@@ -284,9 +284,20 @@ void main() {
       );
 
       // `python3` is not a declared dependency of the unit suite: a missing
-      // interpreter is a skip, not a crash.
-      final python = Process.runSync('python3', ['--version']);
-      if (python.exitCode != 0) {
+      // interpreter is a skip, not a crash. `Process.runSync` THROWS
+      // ProcessException when the binary is absent — it does not return a
+      // non-zero exit code — so the guard must catch it, or a host without
+      // python3 crashes the suite instead of skipping (the exact failure this
+      // guard exists to prevent; see prepublish_compile_gate_test.dart).
+      bool python3Usable() {
+        try {
+          return Process.runSync('python3', ['--version']).exitCode == 0;
+        } on ProcessException {
+          return false;
+        }
+      }
+
+      if (!python3Usable()) {
         markTestSkipped('python3 is not available on this host');
         return;
       }
