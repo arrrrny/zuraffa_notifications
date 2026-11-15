@@ -31,7 +31,10 @@ name: publish-gate
 
 on:
   push:
-    branches: [main]
+    # The default branch: this repository ships on `master`, and the trigger
+    # once named `main` — a branch it does not have — so the post-merge half of
+    # this gate never ran (issue #23).
+    branches: [master]
   pull_request:
     paths:
       - '**/pubspec.yaml'
@@ -154,6 +157,21 @@ jobs:
                     "install the certifi wheel, or install your OS ca-certificates.")
               sys.exit(1)
 
+          def _is_transient(exc):
+              """True when a registry failure is worth another attempt.
+
+              A TLS problem is a host fact, not a blip (issue #23): it reaches
+              this loop as a `URLError` whose `reason` is an `ssl.SSLError`,
+              or as the `SSLCertVerificationError` itself, so retrying it only
+              burned 5s + 10s per pubspec before reporting the same failure —
+              multiplied across every publishable pubspec on the framework
+              build that motivated #18. Everything else (connect blips, DNS
+              hiccups, timeouts) is still retried.
+              """
+              if isinstance(exc, ssl.SSLError):
+                  return False
+              return not isinstance(getattr(exc, "reason", None), ssl.SSLError)
+
           failures = []
           for pubspec in sorted(pathlib.Path(".").rglob("pubspec.yaml")):
               path = pubspec.as_posix()
@@ -173,8 +191,11 @@ jobs:
               pkg = name.group(1)
               ver = version.group(1).strip("\"'")
               url = f"https://pub.dev/api/packages/{pkg}"
-              # Transient registry failures (429/5xx, connect blips) are retried;
-              # 404 is an immediate failure — it is the signal, not noise.
+              # Transient registry failures (429/5xx, connect blips) are
+              # retried; 404 is an immediate failure — it is the signal, not
+              # noise. A TLS/CA failure is not transient either (issue #23): it
+              # is reported on the first occurrence instead of after three
+              # attempts.
               data = None
               http_err = None
               for attempt in range(3):
@@ -189,6 +210,15 @@ jobs:
                       http_err = e.code
                       break
                   except (urllib.error.URLError, TimeoutError) as e:
+                      if not _is_transient(e):
+                          # The prologue already resolved a CA bundle or named
+                          # the SSL_CERT_FILE remedy; a second and third attempt
+                          # cannot change that answer.
+                          failures.append(
+                              f"{path}: registry TLS failure for {pkg} ({e}) "
+                              f"— not transient, not retried"
+                          )
+                          break
                       if attempt < 2:
                           time.sleep(5 * (attempt + 1))
                           continue

@@ -33,6 +33,109 @@ Future<ProcessResult> runGate(List<String> args) => Process.run(
   stderrEncoding: utf8,
 );
 
+/// The registry check's python source — the workflow's `python3 - <<'PY'`
+/// heredoc, dedented so it is a runnable top-level python file.
+String _registrySnippet() {
+  final text = workflow.readAsStringSync();
+  final match = RegExp(
+    r'''python3 - <<'PY'\n([\s\S]*?)\n\s*PY''',
+  ).firstMatch(text);
+  return match == null ? '' : _dedent(match.group(1)!);
+}
+
+/// Strip the common leading indent of [src]: the heredoc body lives indented
+/// under the workflow's `run: |` block scalar.
+String _dedent(String src) {
+  final lines = src.split('\n');
+  var common = -1;
+  for (final line in lines) {
+    if (line.trim().isEmpty) continue;
+    final indent = line.length - line.trimLeft().length;
+    if (common < 0 || indent < common) common = indent;
+  }
+  if (common < 0) common = 0;
+  return lines
+      .map((l) => l.length >= common ? l.substring(common) : l.trimLeft())
+      .join('\n');
+}
+
+/// The source of the top-level `def <name>(...)` in [source], ending at the
+/// first line that is neither blank nor indented.
+String _pythonFunction(String source, String name) {
+  final lines = source.split('\n');
+  final start = lines.indexWhere(
+    (l) => !l.startsWith(' ') && l.trimLeft().startsWith('def $name('),
+  );
+  if (start < 0) return '';
+  final body = <String>[];
+  for (var i = start; i < lines.length; i++) {
+    final line = lines[i];
+    if (i > start && line.trim().isNotEmpty && !line.startsWith(' ')) break;
+    body.add(line);
+  }
+  return body.join('\n').trimRight();
+}
+
+/// The block that starts at [firstLine] in [source] and runs through its
+/// indented body.
+String _pythonBlock(String source, String firstLine) {
+  final lines = source.split('\n');
+  final start = lines.indexWhere((l) => l.trim() == firstLine.trim());
+  if (start < 0) return '';
+  final body = <String>[lines[start]];
+  for (var i = start + 1; i < lines.length; i++) {
+    final line = lines[i];
+    if (line.trim().isNotEmpty && !line.startsWith(' ')) break;
+    body.add(line);
+  }
+  return body.join('\n').trimRight();
+}
+
+/// The `branches:` list of the workflow's `push:` trigger, as written.
+List<String> _pushBranches(String workflowText) {
+  final lines = workflowText.split('\n');
+  final on = lines.indexWhere((l) => l.trim() == 'on:');
+  if (on < 0) return const [];
+  var pushIndent = -1;
+  for (var i = on + 1; i < lines.length; i++) {
+    final line = lines[i];
+    if (line.trim().isEmpty || line.trimLeft().startsWith('#')) continue;
+    final indent = line.length - line.trimLeft().length;
+    if (indent == 0) break;
+    final key = line.trimLeft();
+    if (pushIndent < 0) {
+      if (key.startsWith('push:')) pushIndent = indent;
+      continue;
+    }
+    if (indent <= pushIndent) break;
+    final match = RegExp(r'branches:\s*\[(.*?)\]').firstMatch(key);
+    if (match == null) continue;
+    return match
+        .group(1)!
+        .split(',')
+        .map((s) => s.trim().replaceAll(RegExp(r'''['"]'''), ''))
+        .where((s) => s.isNotEmpty)
+        .toList();
+  }
+  return const [];
+}
+
+/// The repository's default branch: what the checkout's own `origin/HEAD`
+/// reports, falling back to the name this repo ships on.
+String _defaultBranch() {
+  for (final args in const <List<String>>[
+    ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'],
+    ['rev-parse', '--abbrev-ref', 'origin/HEAD'],
+  ]) {
+    final result = Process.runSync('git', args, workingDirectory: repoRoot);
+    if (result.exitCode != 0) continue;
+    final out = (result.stdout as String).trim();
+    if (out.isEmpty || out == 'HEAD' || out == 'origin/HEAD') continue;
+    return out.startsWith('origin/') ? out.substring('origin/'.length) : out;
+  }
+  return 'master';
+}
+
 void main() {
   test('the committed gate exists and carries the executable bit', () {
     expectFile(gate, 'the local CI gate');
@@ -155,19 +258,6 @@ void main() {
       // The heredoc body lives indented under the workflow's `run: |` block
       // scalar; strip the common leading indent so the extracted snippet is a
       // runnable top-level python file.
-      String dedent(String src) {
-        final lines = src.split('\n');
-        var common = -1;
-        for (final line in lines) {
-          if (line.trim().isEmpty) continue;
-          final indent = line.length - line.trimLeft().length;
-          if (common < 0 || indent < common) common = indent;
-        }
-        if (common < 0) common = 0;
-        return lines
-            .map((l) => l.length >= common ? l.substring(common) : l.trimLeft())
-            .join('\n');
-      }
 
       // Only the CA-resolution prologue is under test. The registry loop
       // below `failures = []` needs the network plus real version state — it
@@ -176,7 +266,7 @@ void main() {
       // would make `dart test` do live HTTPS calls to pub.dev for every
       // pubspec and invert on exactly the version-bump PRs the gate exists to
       // block. Split it off and exercise the CA decision alone.
-      final prologue = dedent(snippet).split('failures = []').first;
+      final prologue = _dedent(snippet).split('failures = []').first;
       // The registry loop is the gate's own concern (network + real version
       // state), never a unit test's: pin that the extracted prologue carries
       // no request of its own.
@@ -302,4 +392,131 @@ void main() {
       );
     },
   );
+
+  // Regression (issue #23): the `push` half of the trigger named `main` — a
+  // branch this repository does not have; its default branch is `master` — so
+  // the post-merge check never ran and only the `pull_request` half guarded
+  // the gate. A branch filter naming a branch that does not exist is
+  // invisible in a green run, so pin the list against the default branch the
+  // checkout itself reports.
+  test('the publish-gate push trigger targets the default branch', () {
+    expectFile(workflow, 'the publish-gate workflow');
+    final expected = _defaultBranch();
+    expect(
+      _pushBranches(workflow.readAsStringSync()),
+      [expected],
+      reason:
+          'the push trigger must name the default branch ($expected); any '
+          'other branch is a trigger that can never fire (issue #23)',
+    );
+  });
+
+  // Regression (issue #23): the registry loop retried every URLError, and a
+  // TLS configuration failure arrives as one — so it slept 5s + 10s per
+  // pubspec before reporting the same host failure, multiplied across every
+  // publishable pubspec on the framework build. The classification lives in a
+  // named function so this exercises it without a network call.
+  test('the registry loop does not retry a TLS failure as transient', () async {
+    expectFile(workflow, 'the publish-gate workflow');
+    final snippet = _registrySnippet();
+    expect(
+      snippet,
+      isNotEmpty,
+      reason: 'the registry check must be a python heredoc',
+    );
+
+    final handler = _pythonBlock(
+      snippet,
+      'except (urllib.error.URLError, TimeoutError) as e:',
+    );
+    expect(
+      handler,
+      isNotEmpty,
+      reason: 'the registry loop must handle URLError/TimeoutError',
+    );
+    expect(
+      handler,
+      contains('_is_transient('),
+      reason:
+          'the retry decision must classify the error before it sleeps '
+          '(issue #23)',
+    );
+    expect(
+      handler,
+      contains('time.sleep'),
+      reason: 'a genuinely transient failure is still retried',
+    );
+    expect(handler, contains('continue'));
+
+    // `python3` is not a declared dependency of the unit suite: a missing
+    // interpreter is a skip, not a crash.
+    final python = Process.runSync('python3', ['--version']);
+    if (python.exitCode != 0) {
+      markTestSkipped('python3 is not available on this host');
+      return;
+    }
+
+    final classify = _pythonFunction(snippet, '_is_transient');
+    expect(
+      classify,
+      isNotEmpty,
+      reason:
+          'the retry classification must be a named _is_transient(exc) '
+          'function so it is testable off the registry (issue #23)',
+    );
+
+    final dir = Directory.systemTemp.createTempSync('issue23');
+    addTearDown(() {
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+    });
+    final driver = File('${dir.path}/transient.py');
+    // The exception shapes are the ones the loop actually sees: an
+    // SSLCertVerificationError raised bare or wrapped in the URLError that
+    // urlopen hands back, plus the transient failures that must keep their
+    // retry.
+    driver.writeAsStringSync('''
+import ssl
+import urllib.error
+
+$classify
+
+CASES = [
+    ('tls-cert-verify-urledror',
+     lambda: urllib.error.URLError(
+         ssl.SSLCertVerificationError(1, 'certificate verify failed'))),
+    ('tls-cert-verify',
+     lambda: ssl.SSLCertVerificationError(1, 'certificate verify failed')),
+    ('tls-error-reason',
+     lambda: urllib.error.URLError(ssl.SSLError('tls handshake failed'))),
+    ('timeout', lambda: TimeoutError('timed out')),
+    ('connect-reset',
+     lambda: urllib.error.URLError(ConnectionResetError('reset by peer'))),
+    ('dns', lambda: urllib.error.URLError('nodename nor servname provided')),
+]
+
+for case_name, make in CASES:
+    print('CASE', case_name, str(_is_transient(make())).lower())
+''');
+    final result = await Process.run('python3', [
+      driver.path,
+    ], workingDirectory: dir.path);
+    final out = '${result.stdout}\n${result.stderr}';
+    const expected = <String, bool>{
+      'tls-cert-verify-urledror': false,
+      'tls-cert-verify': false,
+      'tls-error-reason': false,
+      'timeout': true,
+      'connect-reset': true,
+      'dns': true,
+    };
+    for (final entry in expected.entries) {
+      expect(
+        out,
+        contains('CASE ${entry.key} ${entry.value}'),
+        reason:
+            '_is_transient classified ${entry.key} wrong (transient='
+            '${entry.value})\noutput:\n$out',
+      );
+    }
+  });
 }
