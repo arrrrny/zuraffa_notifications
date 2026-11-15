@@ -25,7 +25,3 @@ dev_dependencies:
 dependency_overrides:
   xml: 7.1.0
 
-  zuraffa_permissions:
-    path: ../zuraffa_permissions/packages/zuraffa_permissions
-  zuraffa:
-    path: ../zuraffa
