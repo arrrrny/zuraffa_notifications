@@ -121,7 +121,7 @@ List<String> _pushBranches(String workflowText) {
 }
 
 /// The repository's default branch: what the checkout's own `origin/HEAD`
-/// reports, falling back to the name this repo ships on.
+/// reports.
 String _defaultBranch() {
   for (final args in const <List<String>>[
     ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'],
@@ -133,7 +133,12 @@ String _defaultBranch() {
     if (out.isEmpty || out == 'HEAD' || out == 'origin/HEAD') continue;
     return out.startsWith('origin/') ? out.substring('origin/'.length) : out;
   }
-  return 'master';
+  // No origin/HEAD: the pin cannot be derived here. Fail loudly (skip)
+  // rather than compare the workflow against a constant — the fallback
+  // would make this test a tautology (it asserts 'master' against 'master'
+  // and stays green through a default-branch rename).
+  markTestSkipped('origin/HEAD is not resolvable in this checkout');
+  return '';
 }
 
 void main() {
@@ -416,7 +421,8 @@ void main() {
   // pubspec before reporting the same host failure, multiplied across every
   // publishable pubspec on the framework build. The classification lives in a
   // named function so this exercises it without a network call.
-  test('the registry loop does not retry a TLS failure as transient', () async {
+  test('the registry loop does not retry a certificate-verification failure as '
+      'transient', () async {
     expectFile(workflow, 'the publish-gate workflow');
     final snippet = _registrySnippet();
     expect(
@@ -427,12 +433,15 @@ void main() {
 
     final handler = _pythonBlock(
       snippet,
-      'except (urllib.error.URLError, TimeoutError) as e:',
+      'except (urllib.error.URLError, TimeoutError, ssl.SSLError) as e:',
     );
     expect(
       handler,
       isNotEmpty,
-      reason: 'the registry loop must handle URLError/TimeoutError',
+      reason:
+          'the registry loop must handle URLError/TimeoutError/SSLError '
+          '(a TLS error raised while the body is read propagates bare — '
+          'issubclass(ssl.SSLError, urllib.error.URLError) is false)',
     );
     expect(
       handler,
@@ -446,7 +455,19 @@ void main() {
       contains('time.sleep'),
       reason: 'a genuinely transient failure is still retried',
     );
-    expect(handler, contains('continue'));
+    // A bare `contains('continue')` matches the loop's own retry arm and
+    // holds even if the non-transient branch were deleted outright; pin the
+    // ordering and the message so the test bites.
+    final guard = handler.indexOf('_is_transient(');
+    final sleep = handler.indexOf('time.sleep');
+    expect(guard, isNonNegative);
+    expect(sleep, isNonNegative);
+    expect(
+      guard,
+      lessThan(sleep),
+      reason: 'the TLS check must run before any backoff',
+    );
+    expect(handler, contains('not transient, not retried'));
 
     // `python3` is not a declared dependency of the unit suite: a missing
     // interpreter is a skip, not a crash.
@@ -472,8 +493,11 @@ void main() {
     final driver = File('${dir.path}/transient.py');
     // The exception shapes are the ones the loop actually sees: an
     // SSLCertVerificationError raised bare or wrapped in the URLError that
-    // urlopen hands back, plus the transient failures that must keep their
-    // retry.
+    // urlopen hands back — the only TLS failure that is a host fact (issue
+    // #23) — plus the transient failures that must keep their retry,
+    // including generic TLS errors (`SSLEOFError`, a handshake truncated
+    // mid-negotiation): narrowing the net to the certificate-verification
+    // failure must not reclassify those blips.
     driver.writeAsStringSync('''
 import ssl
 import urllib.error
@@ -486,6 +510,8 @@ CASES = [
          ssl.SSLCertVerificationError(1, 'certificate verify failed'))),
     ('tls-cert-verify',
      lambda: ssl.SSLCertVerificationError(1, 'certificate verify failed')),
+    ('tls-eof',
+     lambda: ssl.SSLEOFError(8, 'EOF occurred in violation of protocol')),
     ('tls-error-reason',
      lambda: urllib.error.URLError(ssl.SSLError('tls handshake failed'))),
     ('timeout', lambda: TimeoutError('timed out')),
@@ -504,7 +530,8 @@ for case_name, make in CASES:
     const expected = <String, bool>{
       'tls-cert-verify-urledror': false,
       'tls-cert-verify': false,
-      'tls-error-reason': false,
+      'tls-eof': true,
+      'tls-error-reason': true,
       'timeout': true,
       'connect-reset': true,
       'dns': true,

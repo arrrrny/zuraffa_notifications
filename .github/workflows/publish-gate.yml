@@ -160,17 +160,23 @@ jobs:
           def _is_transient(exc):
               """True when a registry failure is worth another attempt.
 
-              A TLS problem is a host fact, not a blip (issue #23): it reaches
-              this loop as a `URLError` whose `reason` is an `ssl.SSLError`,
-              or as the `SSLCertVerificationError` itself, so retrying it only
-              burned 5s + 10s per pubspec before reporting the same failure —
-              multiplied across every publishable pubspec on the framework
-              build that motivated #18. Everything else (connect blips, DNS
-              hiccups, timeouts) is still retried.
+              A certificate-verification failure is a host fact, not a blip
+              (issue #23): it reaches this loop as a `URLError` whose `reason`
+              is an `ssl.SSLCertVerificationError`, or as the exception
+              itself, so retrying it only burned 5s + 10s per pubspec before
+              reporting the same failure — multiplied across every publishable
+              pubspec on the framework build that motivated #18. A TLS error
+              is not automatically a host fact: `ssl.SSLEOFError` /
+              `ssl.SSLSyscallError` (a handshake truncated mid-negotiation)
+              are the classic transient blips this retry loop exists for, so
+              they keep their retry — as do connect blips, DNS hiccups and
+              timeouts.
               """
-              if isinstance(exc, ssl.SSLError):
+              if isinstance(exc, ssl.SSLCertVerificationError):
                   return False
-              return not isinstance(getattr(exc, "reason", None), ssl.SSLError)
+              return not isinstance(
+                  getattr(exc, "reason", None), ssl.SSLCertVerificationError
+              )
 
           failures = []
           for pubspec in sorted(pathlib.Path(".").rglob("pubspec.yaml")):
@@ -193,9 +199,9 @@ jobs:
               url = f"https://pub.dev/api/packages/{pkg}"
               # Transient registry failures (429/5xx, connect blips) are
               # retried; 404 is an immediate failure — it is the signal, not
-              # noise. A TLS/CA failure is not transient either (issue #23): it
-              # is reported on the first occurrence instead of after three
-              # attempts.
+              # noise. A certificate-verification failure is not transient
+              # either (issue #23): it is reported on the first occurrence
+              # instead of after three attempts.
               data = None
               http_err = None
               for attempt in range(3):
@@ -209,7 +215,7 @@ jobs:
                           continue
                       http_err = e.code
                       break
-                  except (urllib.error.URLError, TimeoutError) as e:
+                  except (urllib.error.URLError, TimeoutError, ssl.SSLError) as e:
                       if not _is_transient(e):
                           # The prologue already resolved a CA bundle or named
                           # the SSL_CERT_FILE remedy; a second and third attempt
