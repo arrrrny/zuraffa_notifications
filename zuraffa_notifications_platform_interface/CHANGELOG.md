@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.4.3 - 2026-11-15
+
+- Mono-version fleet alignment to 7.4.3.
+
 ## 7.3.8 - 2026-11-07
 
 - `listenForTaps()` no longer initializes the Flutter binding: calling `WidgetsFlutterBinding.ensureInitialized()` during Dart plugin registration (which runs before the app's `main()`) crashed every host app at startup with `LateInitializationError: _initialLifecycleState has not been initialized` (black screen). The binding must be initialized by the app first; `listenForTaps` now only installs the method handler and documents the ordering contract.

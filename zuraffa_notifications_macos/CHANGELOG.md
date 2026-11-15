@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.4.3 - 2026-11-15
+
+- Fixed: identity fields are cast out of the method-channel map, never string-interpolated — action buttons and text-input now render on notifications (interpolation had rendered `Optional(<id>)` into the action category identifier so UNUserNotificationCenter matched nothing). [#26]
+- Mono-version fleet alignment to 7.4.3.
+
 ## 7.3.8 - 2026-11-07
 
 - `registerWith()` now wires the real `NotificationPort` via `setPlatformNotificationPortFactory`, so any app depending on this package gets OS notifications by default instead of the in-memory no-op.

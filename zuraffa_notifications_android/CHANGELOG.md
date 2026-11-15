@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.4.3 - 2026-11-15
+
+- Mono-version fleet alignment to 7.4.3.
+
 ## 7.3.2 - 2026-10-31
 
 Mono-version fleet alignment to 7.3.2: the whole zuraffa family ships at one version; the outbound send port lands in zuraffa_intents (shareText/shareFiles behind ShareIntentService).

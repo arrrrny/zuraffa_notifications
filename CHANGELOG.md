@@ -1,3 +1,9 @@
+## 7.4.3 - 2026-11-15
+
+- Fixed (macOS): identity fields are cast out of the method-channel map, never string-interpolated — action buttons and text-input now render on notifications (interpolation had rendered `Optional(<id>)` into the action category identifier so UNUserNotificationCenter matched nothing). [#26]
+- Fixed: publish-gate push trigger targets master; TLS errors are no longer retried as transient. [#23]
+- Mono-version fleet alignment to 7.4.3.
+
 ## 7.4.2 - 2026-11-13
 
 - Mono-version fleet alignment to 7.4.2; internal dependencies refreshed; xml override 7.1.0.
