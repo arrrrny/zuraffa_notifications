@@ -1,7 +1,7 @@
 name: zuraffa_notifications_example
 description: Example app for zuraffa_notifications — permission, show, cancel, introspect.
 publish_to: none
-version: 7.6.0
+version: 7.6.1
 
 environment:
   sdk: ^3.11.0
@@ -9,12 +9,12 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  zuraffa_notifications: ^7.6.0
-  zuraffa_permissions: ^7.6.0
-  zuraffa_permissions_platform_interface: ^7.6.0
-  zuraffa_notifications_platform_interface: ^7.6.0
-  zuraffa_notifications_macos: ^7.6.0
-  zuraffa_permissions_macos: ^7.6.0
+  zuraffa_notifications: ^7.6.1
+  zuraffa_permissions: ^7.6.1
+  zuraffa_permissions_platform_interface: ^7.6.1
+  zuraffa_notifications_platform_interface: ^7.6.1
+  zuraffa_notifications_macos: ^7.6.1
+  zuraffa_permissions_macos: ^7.6.1
 
 dev_dependencies:
   flutter_test:
