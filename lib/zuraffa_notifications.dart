@@ -18,6 +18,7 @@ export 'src/data/permission/in_memory_notification_adapter.dart';
 // ── inbox: accumulate, read/unread, delete, deeplinks, badge,
 //    engagement ──────────────────────────────────────────────────────
 export 'src/domain/entities/inbox_notification/inbox_notification.dart';
+export 'src/domain/entities/inbox_notification/inbox_notification_read_state.dart';
 export 'src/data/inbox/notification_inbox_store.dart';
 export 'src/data/inbox/notification_inbox_service.dart';
 export 'src/data/engagement/notification_engagement_reporter.dart';

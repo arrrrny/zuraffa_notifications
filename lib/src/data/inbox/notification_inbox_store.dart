@@ -2,6 +2,59 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../../domain/entities/inbox_notification/inbox_notification.dart';
+import '../../domain/entities/inbox_notification/inbox_notification_read_state.dart';
+
+/// The outcome of reconciling the inbox against an authoritative remote
+/// list, so the caller can decide what to surface (an app-start banner
+/// for [addedUnread]) without re-diffing the inbox itself.
+class InboxReconciliation {
+  /// Remote entries the inbox had never seen.
+  final int added;
+
+  /// How many of [added] arrived unread.
+  final int addedUnread;
+
+  /// Existing entries whose remote content differed and was applied.
+  final int contentUpdated;
+
+  /// Existing entries flipped unread → read because the remote copy
+  /// was read (the user read it on another device).
+  final int markedRead;
+
+  /// Existing read entries whose `readAt` stamp was moved earlier
+  /// (monotonic merge of two non-null stamps).
+  final int readAtAdjusted;
+
+  /// Explicit tombstones ([NotificationInboxService.reconcile]'s
+  /// `removedIds`) that existed and were deleted.
+  final int removed;
+
+  const InboxReconciliation({
+    this.added = 0,
+    this.addedUnread = 0,
+    this.contentUpdated = 0,
+    this.markedRead = 0,
+    this.readAtAdjusted = 0,
+    this.removed = 0,
+  });
+
+  /// Nothing changed — the local inbox already matched the remote list.
+  bool get isEmpty =>
+      added == 0 &&
+      contentUpdated == 0 &&
+      markedRead == 0 &&
+      readAtAdjusted == 0 &&
+      removed == 0;
+
+  /// New unread notifications arrived, so the app should surface them.
+  bool get hasNewUnread => addedUnread > 0;
+
+  @override
+  String toString() =>
+      'InboxReconciliation(added: $added, addedUnread: $addedUnread, '
+      'contentUpdated: $contentUpdated, markedRead: $markedRead, '
+      'readAtAdjusted: $readAtAdjusted, removed: $removed)';
+}
 
 /// The inbox persistence seam: where accumulated notifications live.
 ///
@@ -19,6 +72,16 @@ abstract class NotificationInboxStore {
   /// Inserts or replaces [entry].
   Future<void> upsert(InboxNotification entry);
 
+  /// Inserts or replaces every entry in [entries].
+  ///
+  /// Stores that can persist a batch in one pass override this — a
+  /// startup sync of N entries must not mean N full-store rewrites.
+  Future<void> upsertAll(Iterable<InboxNotification> entries) async {
+    for (final entry in entries) {
+      await upsert(entry);
+    }
+  }
+
   /// Removes the entry with [id]; returns whether one was removed.
   Future<bool> delete(String id);
 
@@ -34,7 +97,7 @@ abstract class NotificationInboxStore {
     var count = 0;
     for (final entry in await list()) {
       if (entry.readAt != null) continue;
-      await upsert(entry.copyWith(readAt: readAt));
+      await upsert(entry.copyWithReadAt(readAt));
       count++;
     }
     return count;
@@ -61,6 +124,13 @@ class InMemoryNotificationInboxStore implements NotificationInboxStore {
   }
 
   @override
+  Future<void> upsertAll(Iterable<InboxNotification> entries) async {
+    for (final entry in entries) {
+      _entries[entry.id] = entry;
+    }
+  }
+
+  @override
   Future<bool> delete(String id) async => _entries.remove(id) != null;
 
   @override
@@ -76,7 +146,7 @@ class InMemoryNotificationInboxStore implements NotificationInboxStore {
     for (final id in _entries.keys.toList()) {
       final entry = _entries[id]!;
       if (entry.readAt != null) continue;
-      _entries[id] = entry.copyWith(readAt: readAt);
+      _entries[id] = entry.copyWithReadAt(readAt);
       count++;
     }
     return count;
@@ -156,6 +226,20 @@ class FileNotificationInboxStore implements NotificationInboxStore {
   });
 
   @override
+  Future<void> upsertAll(Iterable<InboxNotification> entries) =>
+      _serialized(() async {
+        final incoming = entries.toList(growable: false);
+        if (incoming.isEmpty) return;
+        // One read + one write for the whole batch, for the same reason
+        // markAllRead does: N entries must not mean N full-file rewrites.
+        final current = await _read();
+        for (final entry in incoming) {
+          current[entry.id] = entry;
+        }
+        await _write(current);
+      });
+
+  @override
   Future<bool> delete(String id) => _serialized(() async {
     final entries = await _read();
     final removed = entries.remove(id) != null;
@@ -180,7 +264,7 @@ class FileNotificationInboxStore implements NotificationInboxStore {
     for (final id in entries.keys) {
       final entry = entries[id]!;
       if (entry.readAt != null) continue;
-      entries[id] = entry.copyWith(readAt: readAt);
+      entries[id] = entry.copyWithReadAt(readAt);
       count++;
     }
     if (count > 0) await _write(entries);

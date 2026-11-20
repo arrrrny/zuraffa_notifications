@@ -1,3 +1,10 @@
+## 7.6.2 - 2026-11-20
+
+- **New `NotificationInboxService.reconcile(remote, {removedIds})`** — converges the inbox against an authoritative remote list, for server-backed inboxes that sync on every app start. `ingest` means "a notification just arrived here" (a re-delivery resets to unread, correctly); `reconcile` means "the remote list describes what exists", so it inserts unknown ids, applies changed remote content, and merges read state **monotonically** — an entry is read when *either* copy is read. A locally-read entry is therefore never resurrected as unread by a stale remote copy, which is what previously re-inflated the OS badge on every launch. Absence from a remote *page* is never treated as a deletion (safe for paginated syncs); deletions are explicit via `removedIds` tombstones.
+- Returns the new `InboxReconciliation` value (`added`, `addedUnread`, `contentUpdated`, `markedRead`, `readAtAdjusted`, `removed`, `isEmpty`, `hasNewUnread`) so a caller can decide whether to surface an app-start banner without re-diffing the inbox.
+- **New `NotificationInboxStore.upsertAll(entries)`** — batch write with a default per-entry loop, overridden by `FileNotificationInboxStore` to persist the whole batch in one read + one write (mirroring `markAllRead`), so syncing N entries costs one file rewrite instead of N.
+- **New `InboxNotificationReadState` extension (`copyWithReadAt`, `markedReadAt`)** — shared read-state transition on `InboxNotification` that reconstructs the entry field-by-field (since Zorphy `copyWith` skips null arguments), shared by `NotificationInboxService`, `NotificationInboxStore`, and consumer stores.
+
 ## 7.6.1 - 2026-11-20
 
 7.6.1: pub.dev score improvements across the fleet — added a pana-recognized example/README.md to 12 packages (zuraffa_observability, session, storage, graphql, minio, tui, ffi, vendure, flutter, inappwebview, ocr, purchase); cleared all analyzer infos in zuraffa and zuraffa_flutter (deprecated flutter/material.dart -> material_ui, withOpacity -> withValues) for 50/50 static analysis.

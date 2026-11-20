@@ -257,27 +257,24 @@ void main() {
       expect(events.single.timestamp, 5000);
     });
 
-    test(
-      'handleTap of an unknown notification returns null and reports '
-      'nothing',
-      () async {
-        final events = <NotificationEngagementEvent>[];
-        final inbox = NotificationInboxService(
-          engagement: _RecordingReporter(events),
-        );
+    test('handleTap of an unknown notification returns null and reports '
+        'nothing', () async {
+      final events = <NotificationEngagementEvent>[];
+      final inbox = NotificationInboxService(
+        engagement: _RecordingReporter(events),
+      );
 
-        final deeplink = await inbox.handleTap(
-          const NotificationInteraction(
-            notificationId: 'ghost',
-            actionId: 'default',
-            timestamp: 1,
-          ),
-        );
+      final deeplink = await inbox.handleTap(
+        const NotificationInteraction(
+          notificationId: 'ghost',
+          actionId: 'default',
+          timestamp: 1,
+        ),
+      );
 
-        expect(deeplink, isNull);
-        expect(events, isEmpty);
-      },
-    );
+      expect(deeplink, isNull);
+      expect(events, isEmpty);
+    });
 
     test(
       'a non-default actionId still navigates but fires no opened event',
@@ -613,35 +610,32 @@ void main() {
       expect(await inbox.unreadCount(), 1);
     });
 
-    test(
-      'showScheduled does not ingest at schedule time — the inbox '
-      'tracks deliveries, not plans',
-      () async {
-        final adapter = InMemoryPermissionAdapter()
-          ..setPromptOutcome('notifications', PermissionStatus.granted);
-        final port = InMemoryNotificationAdapter();
-        final inbox = NotificationInboxService(port: port);
-        final service = NotificationService(
-          port: port,
-          permissions: PermissionService(port: adapter),
-          inbox: inbox,
-        );
+    test('showScheduled does not ingest at schedule time — the inbox '
+        'tracks deliveries, not plans', () async {
+      final adapter = InMemoryPermissionAdapter()
+        ..setPromptOutcome('notifications', PermissionStatus.granted);
+      final port = InMemoryNotificationAdapter();
+      final inbox = NotificationInboxService(port: port);
+      final service = NotificationService(
+        port: port,
+        permissions: PermissionService(port: adapter),
+        inbox: inbox,
+      );
 
-        final scheduled = await service.showScheduled(
-          id: 'reminder',
-          title: 'Next week',
-          body: 'b',
-          scheduledAt: DateTime.now()
-              .add(const Duration(days: 7))
-              .millisecondsSinceEpoch,
-        );
+      final scheduled = await service.showScheduled(
+        id: 'reminder',
+        title: 'Next week',
+        body: 'b',
+        scheduledAt: DateTime.now()
+            .add(const Duration(days: 7))
+            .millisecondsSinceEpoch,
+      );
 
-        expect(scheduled, isTrue);
-        expect(await inbox.list(), isEmpty, reason: 'not delivered yet');
-        expect(port.badgeCount, 0, reason: 'the badge never leads delivery');
-        expect((await service.pending()), hasLength(1));
-      },
-    );
+      expect(scheduled, isTrue);
+      expect(await inbox.list(), isEmpty, reason: 'not delivered yet');
+      expect(port.badgeCount, 0, reason: 'the badge never leads delivery');
+      expect((await service.pending()), hasLength(1));
+    });
 
     test('handleTap routes through the inbox', () async {
       final adapter = InMemoryPermissionAdapter()
@@ -670,7 +664,254 @@ void main() {
       expect(await inbox.unreadCount(), 0);
     });
   });
+
+  // Issue #1207 — a server-backed inbox syncs on every app start, so
+  // reconciliation must converge WITHOUT resurrecting read state.
+  group('reconcile (authoritative remote sync)', () {
+    test('inserts remote entries the inbox has never seen', () async {
+      final port = InMemoryNotificationAdapter();
+      final inbox = NotificationInboxService(port: port);
+
+      final result = await inbox.reconcile([
+        _remote('n1', receivedAt: 1000, deeplink: 'app://a'),
+        _remote('n2', receivedAt: 2000),
+      ]);
+
+      final list = await inbox.list();
+      expect(result.added, 2);
+      expect(result.addedUnread, 2);
+      expect(result.removed, 0);
+      expect(result.contentUpdated, 0);
+      expect(list.map((e) => e.id), ['n2', 'n1'], reason: 'newest first');
+      expect(
+        list.firstWhere((e) => e.id == 'n1').deeplink,
+        'app://a',
+        reason: 'deeplinks survive',
+      );
+      expect(await inbox.unreadCount(), 2);
+      expect(port.badgeCount, 2);
+    });
+
+    test('never resurrects a locally-read entry as unread', () async {
+      final port = InMemoryNotificationAdapter();
+      final inbox = NotificationInboxService(port: port);
+
+      await inbox.ingest(
+        const PendingNotification(id: 'n1', title: 't', body: 'b'),
+        receivedAt: 1000,
+      );
+      await inbox.markRead('n1');
+      expect(port.badgeCount, 0);
+
+      // The server still has it unread (read locally, not yet reported).
+      final result = await inbox.reconcile([
+        _remote('n1', receivedAt: 1000, readAt: null),
+      ]);
+
+      final entry = (await inbox.list()).single;
+      expect(entry.readAt, isNotNull, reason: 'a read entry stays read');
+      expect(await inbox.unreadCount(), 0);
+      expect(port.badgeCount, 0, reason: 'the badge must not re-inflate');
+      expect(result.markedRead, 0);
+      expect(result.added, 0);
+    });
+
+    test(
+      'marks read when the remote copy is read (read on another device)',
+      () async {
+        final port = InMemoryNotificationAdapter();
+        final inbox = NotificationInboxService(port: port);
+
+        await inbox.ingest(
+          const PendingNotification(id: 'n1', title: 't', body: 'b'),
+          receivedAt: 1000,
+        );
+        expect(await inbox.unreadCount(), 1);
+
+        final result = await inbox.reconcile([
+          _remote('n1', receivedAt: 1000, readAt: 5000),
+        ]);
+
+        final entry = (await inbox.list()).single;
+        expect(entry.readAt, 5000, reason: 'the remote read state is applied');
+        expect(result.markedRead, 1);
+        expect(await inbox.unreadCount(), 0);
+        expect(port.badgeCount, 0);
+      },
+    );
+
+    test('applies changed remote content but keeps local read state', () async {
+      final inbox = NotificationInboxService();
+
+      await inbox.ingest(
+        const PendingNotification(
+          id: 'n1',
+          title: 'Old title',
+          body: 'old body',
+          deeplink: 'app://old',
+        ),
+        receivedAt: 1000,
+      );
+      await inbox.markRead('n1');
+
+      final result = await inbox.reconcile([
+        _remote(
+          'n1',
+          receivedAt: 1000,
+          title: 'New title',
+          body: 'new body',
+          deeplink: 'app://new',
+        ),
+      ]);
+
+      final entry = (await inbox.list()).single;
+      expect(entry.title, 'New title', reason: 'remote content is canonical');
+      expect(entry.body, 'new body');
+      expect(entry.deeplink, 'app://new');
+      expect(entry.readAt, isNotNull, reason: 'an edit is not a re-delivery');
+      expect(result.contentUpdated, 1);
+      expect(result.added, 0);
+    });
+
+    test(
+      'is idempotent — a second identical reconcile changes nothing',
+      () async {
+        final inbox = NotificationInboxService();
+        final remote = [
+          _remote('n1', receivedAt: 1000),
+          _remote('n2', receivedAt: 2000, readAt: 3000),
+        ];
+
+        final first = await inbox.reconcile(remote);
+        final second = await inbox.reconcile(remote);
+
+        expect(first.added, 2);
+        expect(second.added, 0);
+        expect(second.contentUpdated, 0);
+        expect(second.markedRead, 0);
+        expect(second.removed, 0);
+        expect(second.isEmpty, isTrue, reason: 'the sync converged');
+        expect(await inbox.unreadCount(), 1);
+      },
+    );
+
+    test('never deletes a local-only entry by absence', () async {
+      final inbox = NotificationInboxService();
+
+      await inbox.ingest(
+        const PendingNotification(id: 'local-only', title: 't', body: 'b'),
+        receivedAt: 500,
+      );
+
+      // The remote page only carries n1 — a paged sync must not nuke the
+      // older local history that simply did not fit on this page.
+      await inbox.reconcile([_remote('n1', receivedAt: 1000)]);
+
+      expect(
+        (await inbox.list()).map((e) => e.id),
+        contains('local-only'),
+        reason: 'absence from a remote page is not a tombstone',
+      );
+    });
+
+    test('applies explicit tombstones from removedIds', () async {
+      final port = InMemoryNotificationAdapter();
+      final inbox = NotificationInboxService(port: port);
+
+      await inbox.reconcile([
+        _remote('n1', receivedAt: 1000),
+        _remote('n2', receivedAt: 2000),
+      ]);
+      expect(port.badgeCount, 2);
+
+      final result = await inbox.reconcile(const [], removedIds: ['n1']);
+
+      expect(result.removed, 1);
+      expect((await inbox.list()).map((e) => e.id), ['n2']);
+      expect(port.badgeCount, 1);
+    });
+
+    test('orders by the remote receivedAt, not the local arrival', () async {
+      final inbox = NotificationInboxService();
+
+      // Arrives locally now, but the server sent it yesterday.
+      await inbox.ingest(
+        const PendingNotification(id: 'old', title: 't', body: 'b'),
+        receivedAt: 9_000_000,
+      );
+
+      await inbox.reconcile([_remote('new', receivedAt: 1000)]);
+
+      expect((await inbox.list()).map((e) => e.id), [
+        'old',
+        'new',
+      ], reason: 'a local-only entry keeps its own arrival time');
+    });
+
+    test('adjusts monotonic readAt when both copies are read', () async {
+      final inbox = NotificationInboxService();
+
+      await inbox.reconcile([_remote('n1', receivedAt: 1000, readAt: 5000)]);
+
+      final result = await inbox.reconcile([
+        _remote('n1', receivedAt: 1000, readAt: 3000),
+      ]);
+
+      final entry = (await inbox.list()).single;
+      expect(
+        entry.readAt,
+        3000,
+        reason: 'earliest read stamp wins monotonically',
+      );
+      expect(result.readAtAdjusted, 1);
+      expect(result.isEmpty, isFalse, reason: 'a stamp adjustment is a write');
+    });
+
+    test('survives a restart through the file store', () async {
+      final dir = await Directory.systemTemp.createTemp('zn-reconcile');
+      final path = '${dir.path}/inbox.json';
+      addTearDown(() => dir.delete(recursive: true));
+
+      final first = NotificationInboxService(
+        store: FileNotificationInboxStore(path),
+      );
+      await first.reconcile([
+        _remote('n1', receivedAt: 1000),
+        _remote('n2', receivedAt: 2000, readAt: 3000),
+      ]);
+
+      // A brand-new service over the same file = the next app start.
+      final second = NotificationInboxService(
+        store: FileNotificationInboxStore(path),
+      );
+      final result = await second.reconcile([
+        _remote('n1', receivedAt: 1000),
+        _remote('n2', receivedAt: 2000, readAt: 3000),
+      ]);
+
+      expect(result.isEmpty, isTrue, reason: 'a restart must not re-add');
+      expect(await second.unreadCount(), 1);
+    });
+  });
 }
+
+InboxNotification _remote(
+  String id, {
+  int receivedAt = 1000,
+  int? readAt,
+  String title = 't',
+  String body = 'b',
+  String? deeplink,
+}) => InboxNotification(
+  id: id,
+  title: title,
+  body: body,
+  deeplink: deeplink,
+  payload: const {},
+  importance: NotificationImportance.default_,
+  receivedAt: receivedAt,
+  readAt: readAt,
+);
 
 class _RecordingReporter implements NotificationEngagementReporter {
   _RecordingReporter(this.events);
