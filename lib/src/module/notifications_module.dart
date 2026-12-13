@@ -30,6 +30,11 @@ class NotificationsModule extends ZfaModule {
   NotificationPort? _port;
   PermissionService? _permissions;
   NotificationInboxService? _inbox;
+
+  /// Whether [_inbox] was created by this module (getter or [start])
+  /// rather than constructor-injected: only an owned inbox is released
+  /// on [stop] and rebuilt when the context changes.
+  bool _ownsInbox = false;
   final NotificationInboxStore? _inboxStore;
   final NotificationEngagementReporter? _engagement;
   ZfaContext? _context;
@@ -62,16 +67,22 @@ class NotificationsModule extends ZfaModule {
     _context = context;
     final port = _port ??= defaultNotificationPort();
     final permissions = _permissions ??= PermissionService();
-    final inbox = _inbox ??= NotificationInboxService(
-      store: _inboxStore,
-      port: port,
-      engagement: _engagement,
-      context: context,
-    );
+    // A module-created inbox is bound to the context it was built with:
+    // after stop() + start(contextB) it must not forward contextA to its
+    // port calls. An injected inbox is configuration and is kept as-is.
+    if (_inbox == null || (_ownsInbox && _inbox!.context != context)) {
+      _inbox = NotificationInboxService(
+        store: _inboxStore,
+        port: port,
+        engagement: _engagement,
+        context: context,
+      );
+      _ownsInbox = true;
+    }
     _service = NotificationService(
       port: port,
       permissions: permissions,
-      inbox: inbox,
+      inbox: _inbox,
       context: context,
     );
     _started = true;
@@ -81,12 +92,18 @@ class NotificationsModule extends ZfaModule {
   /// Releases the started stack.
   ///
   /// The constructor dependencies are configuration, not state: they are
-  /// kept so a later [start] re-wires with the same inputs. The typed
-  /// getters rebuild lazily after [stop] — [isStarted] says whether [start]
-  /// has run.
+  /// kept so a later [start] re-wires with the same inputs. A
+  /// module-created inbox is state and is released with the stack; an
+  /// injected one is configuration and survives. The typed getters
+  /// rebuild lazily after [stop] — [isStarted] says whether [start] has
+  /// run.
   @override
   Future<void> stop() async {
     _service = null;
+    if (_ownsInbox) {
+      _inbox = null;
+      _ownsInbox = false;
+    }
     _started = false;
   }
 
@@ -103,12 +120,19 @@ class NotificationsModule extends ZfaModule {
   PermissionService get permissions => _permissions ??= PermissionService();
 
   /// The inbox engine (available after [start]).
-  NotificationInboxService get inbox => _inbox ??= NotificationInboxService(
-    store: _inboxStore,
-    port: port,
-    engagement: _engagement,
-    context: context,
-  );
+  NotificationInboxService get inbox {
+    final existing = _inbox;
+    if (existing != null) return existing;
+    final created = NotificationInboxService(
+      store: _inboxStore,
+      port: port,
+      engagement: _engagement,
+      context: context,
+    );
+    _inbox = created;
+    _ownsInbox = true;
+    return created;
+  }
 
   /// The app-facing notification service (available after [start]).
   NotificationService get service => _service ??= NotificationService(

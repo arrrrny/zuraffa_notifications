@@ -248,5 +248,107 @@ void main() {
       await module.stop();
       expect(module.isStarted, isFalse);
     });
+
+    test(
+      'restart with a new context rebuilds a module-created inbox',
+      () async {
+        final module = NotificationsModule(
+          port: InMemoryNotificationAdapter(),
+          permissions: PermissionService(
+            port: InMemoryPermissionAdapter()
+              ..setPromptOutcome('notifications', PermissionStatus.granted),
+          ),
+        );
+        final contextA = ZfaContext.root(traceId: 'a');
+        final contextB = ZfaContext.root(traceId: 'b');
+
+        await module.start(contextA);
+        final first = module.inbox;
+        expect(first.context, contextA);
+
+        await module.stop();
+        await module.start(contextB);
+
+        expect(
+          identical(module.inbox, first),
+          isFalse,
+          reason: 'the inbox must not keep forwarding the old context',
+        );
+        expect(module.inbox.context, contextB);
+        await module.stop();
+      },
+    );
+
+    test('an injected inbox survives stop/start', () async {
+      final injected = NotificationInboxService();
+      final module = NotificationsModule(inbox: injected);
+
+      await module.start(ZfaContext.root(traceId: 'a'));
+      await module.stop();
+      await module.start(ZfaContext.root(traceId: 'b'));
+
+      expect(
+        identical(module.inbox, injected),
+        isTrue,
+        reason: 'constructor injection is configuration, not state',
+      );
+      await module.stop();
+    });
   });
+
+  group('NotificationService — port failures', () {
+    test('legacy wrappers report the failure instead of hiding it', () async {
+      final failure = AppFailure.unexpected(message: 'channel down');
+      final service = NotificationService(port: _FailingPort(failure));
+
+      expect(await service.pending(), isEmpty);
+      expect(service.lastPortFailure, failure);
+
+      expect(await service.delivered(), isEmpty);
+      expect(await service.cancel('x'), isFalse);
+
+      expect((await service.pendingResult()).isErr, isTrue);
+      expect((await service.deliveredResult()).errorOrNull, failure);
+      expect((await service.cancelResult('x')).errorOrNull, failure);
+    });
+  });
+}
+
+/// A port whose read/cancel calls fail, for the service's error surface.
+class _FailingPort implements NotificationPort {
+  final AppFailure failure;
+
+  _FailingPort(this.failure);
+
+  @override
+  Future<Result<void, AppFailure>> show(
+    PendingNotification notification,
+    ZfaContext context,
+  ) async => const Ok<void, AppFailure>(null);
+
+  @override
+  Future<Result<bool, AppFailure>> cancel(
+    String id,
+    ZfaContext context,
+  ) async => Err<bool, AppFailure>(failure);
+
+  @override
+  Future<Result<void, AppFailure>> cancelAll(ZfaContext context) async =>
+      const Ok<void, AppFailure>(null);
+
+  @override
+  Future<Result<List<PendingNotification>, AppFailure>> pending(
+    ZfaContext context,
+  ) async => Err<List<PendingNotification>, AppFailure>(failure);
+
+  @override
+  Future<Result<List<PendingNotification>, AppFailure>> delivered(
+    ZfaContext context,
+  ) async => Err<List<PendingNotification>, AppFailure>(failure);
+
+  @override
+  Future<Result<void, AppFailure>> setBadgeCount(
+    int count,
+    ZfaContext context,
+  ) async => const Ok<void, AppFailure>(null);
 }

@@ -130,9 +130,22 @@ class NotificationService {
     return shown.isOk;
   }
 
+  /// The last [AppFailure] hidden by a legacy convenience wrapper
+  /// ([cancel], [pending], [delivered]) — null until one fails. The
+  /// `…Result` variants surface it directly.
+  AppFailure? lastPortFailure;
+
   /// Cancels a pending notification; returns whether one was removed.
+  ///
+  /// Legacy shape: a port failure is recorded in [lastPortFailure] and
+  /// reads as "not cancelled". Prefer [cancelResult] when the failure
+  /// matters.
   Future<bool> cancel(String id) async =>
-      (await port.cancel(id, context)).valueOrNull ?? false;
+      _report(await cancelResult(id), false);
+
+  /// [cancel] with the port's [Result] intact.
+  Future<Result<bool, AppFailure>> cancelResult(String id) =>
+      port.cancel(id, context);
 
   /// Cancels every pending notification.
   Future<void> cancelAll() async {
@@ -140,12 +153,32 @@ class NotificationService {
   }
 
   /// Currently pending notifications (immediate + scheduled).
+  ///
+  /// Legacy shape: a port failure is recorded in [lastPortFailure] and
+  /// reads as empty. Prefer [pendingResult] when the failure matters.
   Future<List<PendingNotification>> pending() async =>
-      (await port.pending(context)).valueOrNull ?? const [];
+      _report(await pendingResult(), const []);
+
+  /// [pending] with the port's [Result] intact.
+  Future<Result<List<PendingNotification>, AppFailure>> pendingResult() =>
+      port.pending(context);
 
   /// Delivered so far (introspection/test surface).
+  ///
+  /// Legacy shape: a port failure is recorded in [lastPortFailure] and
+  /// reads as empty. Prefer [deliveredResult] when the failure matters.
   Future<List<PendingNotification>> delivered() async =>
-      (await port.delivered(context)).valueOrNull ?? const [];
+      _report(await deliveredResult(), const []);
+
+  /// [delivered] with the port's [Result] intact.
+  Future<Result<List<PendingNotification>, AppFailure>> deliveredResult() =>
+      port.delivered(context);
+
+  T _report<T>(Result<T, AppFailure> result, T fallback) {
+    final failure = result.errorOrNull;
+    if (failure != null) lastPortFailure = failure;
+    return result.valueOrNull ?? fallback;
+  }
 
   /// Click-to-navigate: routes a user tap through the inbox (mark read,
   /// resync the badge, report engagement) and returns the deeplink the
