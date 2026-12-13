@@ -1,3 +1,10 @@
+## 8.0.0-dev.37 - 2026-12-13
+
+- Migrated the federated family onto the Zuraffa v8 kernel (`zuraffa_core ^8.0.0-dev.37`) and Zorphy 3.8.2.
+- `get_it`, `package:zuraffa` and the generated `lib/src/di/` tree are gone; `NotificationsModule implements ZfaModule` (`dependsOn: {'zuraffa_permissions'}`) exposes the port, permission service, inbox and service as constructor-injected getters.
+- `NotificationPort` (and its v2 extension) methods take a trailing `ZfaContext` and return `Result<T, AppFailure>`; platform adapters map native errors to typed failures at the boundary.
+- Entities use Zorphy v3 archetypes with `.zorphy.dart` parts only; every `.g.dart` part/file and json_serializable are removed.
+
 ## 7.6.2 - 2026-11-20
 
 - **New `NotificationInboxService.reconcile(remote, {removedIds})`** — converges the inbox against an authoritative remote list, for server-backed inboxes that sync on every app start. `ingest` means "a notification just arrived here" (a re-delivery resets to unread, correctly); `reconcile` means "the remote list describes what exists", so it inserts unknown ids, applies changed remote content, and merges read state **monotonically** — an entry is read when *either* copy is read. A locally-read entry is therefore never resurrected as unread by a stale remote copy, which is what previously re-inflated the OS badge on every launch. Absence from a remote *page* is never treated as a deletion (safe for paginated syncs); deletions are explicit via `removedIds` tombstones.

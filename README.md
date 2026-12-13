@@ -66,7 +66,7 @@ MethodChannelZuraffaNotifications.taps.listen((tap) {
 - **Tap forwarding** — the native plugins invoke `onNotificationTap` (id, actionId, deeplink, text?) onto a broadcast stream (`MethodChannelZuraffaNotifications.taps`, wired automatically at registration); route it into `inbox.handleTap` to navigate. A swipe-dismiss is filtered out natively (it is not an open), and `handleTap` fires the `opened` engagement only for the notification body (`actionId == 'default'`) — custom action buttons still navigate but are not reported as `opened`. On Android a cold-start tap (notification tapped from the launcher while the app was dead) is buffered natively and flushed once the Dart handler is up.
 - **iOS/macOS delegate coexistence** — the plugin acts as the `UNUserNotificationCenter` delegate to forward taps, but proxies the delegate another UN plugin (firebase_messaging, flutter_local_notifications, …) installed first: that delegate keeps receiving its callbacks. When a coexisting delegate exists it decides foreground presentation; this package's tap forwarding still runs.
 - **InMemoryNotificationAdapter** — pure-Dart scheduler + delivery log (deliverDue tick) so notification logic tests without a platform.
-- Entities generated via the zfa CLI (Zorphy); `registerNotificationDependencies` wires the stack onto GetIt.
+- Entities are Zorphy v3 archetypes (`@ZorphyEntity` / `@ZorphyValue`) with `.zorphy.dart` parts only; `NotificationsModule implements ZfaModule` (`dependsOn: {'zuraffa_permissions'}`) is the composition unit — every port, repository and use case is constructor-injected, with no service locator.
 
 ## Federated platform packages
 

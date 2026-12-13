@@ -16,3 +16,6 @@ zuraffa_notifications_ios/.dart_tool/
 zuraffa_notifications_ios/.flutter-plugins*
 zuraffa_notifications_macos/.dart_tool/
 zuraffa_notifications_macos/.flutter-plugins*
+
+# Local dev resolution only (never committed)
+pubspec_overrides.yaml

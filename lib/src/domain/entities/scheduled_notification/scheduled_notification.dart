@@ -5,10 +5,9 @@ import 'package:zorphy_annotation/zorphy_annotation.dart';
 import '../enums/index.dart';
 
 part 'scheduled_notification.zorphy.dart';
-part 'scheduled_notification.g.dart';
 
 /// ScheduledNotification entity
-@Zorphy(generateJson: true, generateCompareTo: true)
+@ZorphyEntity(principalKey: #id)
 abstract class $ScheduledNotification {
   String get id;
   String get title;

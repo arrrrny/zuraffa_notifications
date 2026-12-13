@@ -5,10 +5,9 @@ import 'package:zorphy_annotation/zorphy_annotation.dart';
 import '../enums/index.dart';
 
 part 'notification_request.zorphy.dart';
-part 'notification_request.g.dart';
 
 /// NotificationRequest entity
-@Zorphy(generateJson: true, generateCompareTo: true)
+@ZorphyEntity(principalKey: #id)
 abstract class $NotificationRequest {
   String get id;
   String get title;

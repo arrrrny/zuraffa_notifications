@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:test/test.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
 import 'package:zuraffa_notifications/zuraffa_notifications.dart';
 import 'package:zuraffa_permissions/zuraffa_permissions.dart';
 
@@ -12,6 +13,7 @@ import 'package:zuraffa_permissions/zuraffa_permissions.dart';
 /// click-to-navigate, the iOS/Android badge count, and the engagement
 /// event reported back to Vendure.
 void main() {
+  final context = ZfaContext.root();
   group('PendingNotification deeplink', () {
     test('carries the deeplink and payload', () {
       const notification = PendingNotification(
@@ -31,9 +33,9 @@ void main() {
     test('in-memory adapter records the badge count', () async {
       final port = InMemoryNotificationAdapter();
 
-      await port.setBadgeCount(3);
+      await port.setBadgeCount(3, context);
       expect(port.badgeCount, 3);
-      await port.setBadgeCount(0);
+      await port.setBadgeCount(0, context);
       expect(port.badgeCount, 0);
     });
   });
@@ -452,7 +454,7 @@ void main() {
       await Future.wait([
         for (var i = 0; i < 20; i++)
           store.upsert(
-            InboxNotification(
+            InboxNotification.fromTrusted(
               id: 'n$i',
               title: 't',
               body: 'b',
@@ -464,6 +466,98 @@ void main() {
       ]);
 
       expect((await store.list()), hasLength(20));
+    });
+
+    test(
+      'v7 entries with "importance": "default" survive the upgrade',
+      () async {
+        final dir = await Directory.systemTemp.createTemp('issue-3-inbox-');
+        addTearDown(() => dir.delete(recursive: true));
+        final path = '${dir.path}/inbox.json';
+        // v7's _$NotificationImportanceEnumMap wrote default_ as "default",
+        // which the v8 by-name codec cannot decode.
+        await File(path).writeAsString(
+          jsonEncode({
+            'version': 1,
+            'entries': [
+              <String, Object?>{
+                'id': 'legacy',
+                'title': 'Legacy',
+                'body': 'b',
+                'payload': <String, Object?>{},
+                'importance': 'default',
+                'receivedAt': 1000,
+              },
+            ],
+          }),
+        );
+
+        final inbox = NotificationInboxService(
+          store: FileNotificationInboxStore(path),
+        );
+        final entries = await inbox.list();
+        expect(entries, hasLength(1), reason: 'the v7 entry decodes');
+        expect(entries.single.id, 'legacy');
+        expect(entries.single.importance, NotificationImportance.default_);
+
+        // The next write must keep it (the old decode dropped it, then
+        // persisted the loss).
+        await inbox.markAllRead();
+        final reopened = NotificationInboxService(
+          store: FileNotificationInboxStore(path),
+        );
+        final after = await reopened.list();
+        expect(after, hasLength(1), reason: 'the upgrade did not erase it');
+        expect(after.single.id, 'legacy');
+        expect(after.single.readAt, isNotNull);
+      },
+    );
+
+    test('an unreadable entry is never erased by a later write', () async {
+      final dir = await Directory.systemTemp.createTemp('issue-3-inbox-');
+      addTearDown(() => dir.delete(recursive: true));
+      final path = '${dir.path}/inbox.json';
+      // Written by a newer/older version this codec cannot decode.
+      await File(path).writeAsString(
+        jsonEncode({
+          'version': 1,
+          'entries': [
+            <String, Object?>{
+              'id': 'future',
+              'title': 'From another version',
+              'body': 'b',
+              'payload': <String, Object?>{},
+              'importance': 'not-an-importance',
+              'receivedAt': 1000,
+            },
+          ],
+        }),
+      );
+
+      final store = FileNotificationInboxStore(path);
+      expect(await store.list(), isEmpty, reason: 'nothing decodable yet');
+
+      await store.upsert(
+        InboxNotification.fromTrusted(
+          id: 'fresh',
+          title: 't',
+          body: 'b',
+          payload: const {},
+          importance: NotificationImportance.default_,
+          receivedAt: 2000,
+        ),
+      );
+
+      final onDisk =
+          jsonDecode(await File(path).readAsString()) as Map<String, Object?>;
+      final ids = (onDisk['entries']! as List).cast<Map<String, Object?>>().map(
+        (entry) => entry['id'],
+      );
+      expect(
+        ids,
+        containsAll(['fresh', 'future']),
+        reason: 'the unreadable entry is carried through verbatim',
+      );
     });
   });
 
@@ -902,7 +996,7 @@ InboxNotification _remote(
   String title = 't',
   String body = 'b',
   String? deeplink,
-}) => InboxNotification(
+}) => InboxNotification.fromTrusted(
   id: id,
   title: title,
   body: body,

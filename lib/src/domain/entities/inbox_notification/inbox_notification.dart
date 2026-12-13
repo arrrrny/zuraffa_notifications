@@ -5,12 +5,11 @@ import 'package:zorphy_annotation/zorphy_annotation.dart';
 import '../enums/index.dart';
 
 part 'inbox_notification.zorphy.dart';
-part 'inbox_notification.g.dart';
 
 /// InboxNotification entity — one accumulated notification in the
 /// profile tab: the delivered content, its preserved deeplink, and the
 /// read state.
-@Zorphy(generateJson: true, generateCompareTo: true)
+@ZorphyEntity(principalKey: #id)
 abstract class $InboxNotification {
   String get id;
   String get title;

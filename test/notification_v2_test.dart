@@ -1,19 +1,23 @@
 import 'package:test/test.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
 import 'package:zuraffa_notifications/zuraffa_notifications.dart';
 import 'package:zuraffa_permissions/zuraffa_permissions.dart';
 
 /// v2: notification actions, channels, and the interaction stream —
 /// driven through the in-memory v2 adapter.
 void main() {
+  final context = ZfaContext.root();
   group('channels', () {
     test('registerChannel is idempotent by id; channels lists all', () async {
       final port = InMemoryNotificationAdapterV2();
 
       await port.registerChannel(
         const NotificationChannel(id: 'alerts', name: 'Alerts'),
+        context,
       );
       await port.registerChannel(
         const NotificationChannel(id: 'alerts', name: 'Alerts renamed'),
+        context,
       );
       await port.registerChannel(
         const NotificationChannel(
@@ -21,9 +25,10 @@ void main() {
           name: 'Quiet',
           importance: NotificationImportance.low,
         ),
+        context,
       );
 
-      final channels = await port.channels();
+      final channels = (await port.channels(context)).valueOrNull!;
       expect(channels, hasLength(2), reason: 'same id re-registers, not adds');
       expect(
         channels.firstWhere((c) => c.id == 'alerts').name,

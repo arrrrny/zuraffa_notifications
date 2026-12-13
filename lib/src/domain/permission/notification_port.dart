@@ -1,3 +1,5 @@
+import 'package:zuraffa_core/zuraffa_core.dart';
+
 import '../../domain/entities/enums/notification_importance.dart';
 import '../entities/notification_action/notification_action.dart';
 
@@ -55,26 +57,37 @@ class PendingNotification {
 /// (zuraffa_notifications_android/ios/…) implement it. The default
 /// [InMemoryNotificationAdapter] records everything so notification
 /// logic tests in pure Dart.
+///
+/// Every method takes the ambient [ZfaContext] as its trailing
+/// parameter and returns a typed [Result]: a platform failure is an
+/// `Err(AppFailure)`, never a thrown raw exception.
 abstract class NotificationPort {
   /// Shows (or schedules, when [notification.scheduledAt] is set) a
   /// notification. Same id overwrites the pending notification.
-  Future<void> show(PendingNotification notification);
+  Future<Result<void, AppFailure>> show(
+    PendingNotification notification,
+    ZfaContext context,
+  );
 
   /// Cancels the pending notification with [id]; returns whether one was
   /// removed.
-  Future<bool> cancel(String id);
+  Future<Result<bool, AppFailure>> cancel(String id, ZfaContext context);
 
   /// Cancels every pending notification.
-  Future<void> cancelAll();
+  Future<Result<void, AppFailure>> cancelAll(ZfaContext context);
 
   /// All currently pending notifications (immediate + scheduled).
-  Future<List<PendingNotification>> pending();
+  Future<Result<List<PendingNotification>, AppFailure>> pending(
+    ZfaContext context,
+  );
 
   /// Notifications delivered so far (test/introspection surface).
-  Future<List<PendingNotification>> delivered();
+  Future<Result<List<PendingNotification>, AppFailure>> delivered(
+    ZfaContext context,
+  );
 
   /// Sets the app badge count (the iOS/Android launcher count a user
   /// changes by reading notifications). On the in-memory default this
   /// only records the value; platform adapters forward it to the OS.
-  Future<void> setBadgeCount(int count);
+  Future<Result<void, AppFailure>> setBadgeCount(int count, ZfaContext context);
 }

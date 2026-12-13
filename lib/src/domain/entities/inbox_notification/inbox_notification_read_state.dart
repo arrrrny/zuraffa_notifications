@@ -16,7 +16,7 @@ extension InboxNotificationReadState on InboxNotification {
   /// being spelled out at each call site.
   InboxNotification copyWithReadAt(int? readAt) {
     if (readAt == this.readAt) return this;
-    return InboxNotification(
+    return InboxNotification.fromTrusted(
       id: id,
       title: title,
       body: body,
