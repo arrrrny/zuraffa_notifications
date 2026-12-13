@@ -1,3 +1,10 @@
+## 8.0.0-dev.37 - 2026-12-13
+
+- Migrated the federated family onto the Zuraffa v8 kernel (`zuraffa_core ^8.0.0-dev.37`) and Zorphy 3.8.2.
+- `get_it`, `package:zuraffa` and the generated `lib/src/di/` tree are gone; `NotificationsModule implements ZfaModule` (`dependsOn: {'zuraffa_permissions'}`) exposes the port, permission service, inbox and service as constructor-injected getters.
+- `NotificationPort` (and its v2 extension) methods take a trailing `ZfaContext` and return `Result<T, AppFailure>`; platform adapters map native errors to typed failures at the boundary.
+- Entities use Zorphy v3 archetypes with `.zorphy.dart` parts only; every `.g.dart` part/file and json_serializable are removed.
+
 ## 7.6.1 - 2026-11-20
 
 - Fleet alignment to 7.6.1 and pub.dev 160/160 pana compliance.

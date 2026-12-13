@@ -1,3 +1,5 @@
+import 'package:zuraffa_core/zuraffa_core.dart';
+
 import '../../domain/entities/enums/notification_importance.dart';
 import '../../domain/permission/notification_port.dart';
 import '../permission/in_memory_notification_adapter.dart';
@@ -70,10 +72,15 @@ class NotificationChannel {
 /// the in-memory default covers everything for tests.
 abstract class NotificationPortV2 implements NotificationPort {
   /// Registers [channel] so notifications can target it (idempotent).
-  Future<void> registerChannel(NotificationChannel channel);
+  Future<Result<void, AppFailure>> registerChannel(
+    NotificationChannel channel,
+    ZfaContext context,
+  );
 
   /// Channels registered so far.
-  Future<List<NotificationChannel>> channels();
+  Future<Result<List<NotificationChannel>, AppFailure>> channels(
+    ZfaContext context,
+  );
 
   /// Delivers [interaction] into the interaction stream (adapter-side
   /// OS callback; tests call this to simulate taps).
@@ -96,13 +103,22 @@ class InMemoryNotificationAdapterV2 extends InMemoryNotificationAdapter
   final List<NotificationInteraction> interactions = [];
 
   @override
-  Future<void> registerChannel(NotificationChannel channel) async {
+  Future<Result<void, AppFailure>> registerChannel(
+    NotificationChannel channel,
+    ZfaContext context,
+  ) async {
+    context.throwIfCancelled();
     _channels[channel.id] = channel;
+    return const Ok<void, AppFailure>(null);
   }
 
   @override
-  Future<List<NotificationChannel>> channels() async =>
-      List.unmodifiable(_channels.values);
+  Future<Result<List<NotificationChannel>, AppFailure>> channels(
+    ZfaContext context,
+  ) async {
+    context.throwIfCancelled();
+    return Ok(List.unmodifiable(_channels.values));
+  }
 
   @override
   void emitInteraction(NotificationInteraction interaction) {

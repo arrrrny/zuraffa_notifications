@@ -191,11 +191,13 @@ class FileNotificationInboxStore implements NotificationInboxStore {
     if (raw is! Map<String, Object?>) return {};
     final entries = raw['entries'];
     if (entries is! List) return {};
-    return {
-      for (final entry in entries)
-        if (entry is Map<String, Object?>)
-          '${entry['id']}': InboxNotification.fromJson(entry),
-    };
+    final parsed = <String, InboxNotification>{};
+    for (final entry in entries) {
+      if (entry is! Map<String, Object?>) continue;
+      final decoded = InboxNotification.fromJson(entry).valueOrNull;
+      if (decoded != null) parsed[decoded.id] = decoded;
+    }
+    return parsed;
   }
 
   Future<void> _write(Map<String, InboxNotification> entries) async {

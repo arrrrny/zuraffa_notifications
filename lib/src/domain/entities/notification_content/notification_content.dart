@@ -4,10 +4,9 @@
 import 'package:zorphy_annotation/zorphy_annotation.dart';
 
 part 'notification_content.zorphy.dart';
-part 'notification_content.g.dart';
 
 /// NotificationContent entity
-@Zorphy(generateJson: true, generateCompareTo: true)
+@ZorphyValue()
 abstract class $NotificationContent {
   String get title;
   String get body;

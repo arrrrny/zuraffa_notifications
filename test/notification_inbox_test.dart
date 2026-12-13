@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:test/test.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
 import 'package:zuraffa_notifications/zuraffa_notifications.dart';
 import 'package:zuraffa_permissions/zuraffa_permissions.dart';
 
@@ -12,6 +13,7 @@ import 'package:zuraffa_permissions/zuraffa_permissions.dart';
 /// click-to-navigate, the iOS/Android badge count, and the engagement
 /// event reported back to Vendure.
 void main() {
+  final context = ZfaContext.root();
   group('PendingNotification deeplink', () {
     test('carries the deeplink and payload', () {
       const notification = PendingNotification(
@@ -31,9 +33,9 @@ void main() {
     test('in-memory adapter records the badge count', () async {
       final port = InMemoryNotificationAdapter();
 
-      await port.setBadgeCount(3);
+      await port.setBadgeCount(3, context);
       expect(port.badgeCount, 3);
-      await port.setBadgeCount(0);
+      await port.setBadgeCount(0, context);
       expect(port.badgeCount, 0);
     });
   });
@@ -452,7 +454,7 @@ void main() {
       await Future.wait([
         for (var i = 0; i < 20; i++)
           store.upsert(
-            InboxNotification(
+            InboxNotification.fromTrusted(
               id: 'n$i',
               title: 't',
               body: 'b',
@@ -902,7 +904,7 @@ InboxNotification _remote(
   String title = 't',
   String body = 'b',
   String? deeplink,
-}) => InboxNotification(
+}) => InboxNotification.fromTrusted(
   id: id,
   title: title,
   body: body,

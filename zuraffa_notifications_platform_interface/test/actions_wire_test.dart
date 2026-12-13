@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
 import 'package:zuraffa_notifications/zuraffa_notifications.dart';
 import 'package:zuraffa_notifications_platform_interface/zuraffa_notifications_platform_interface.dart';
 
 void main() {
+  final context = ZfaContext.root();
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
@@ -55,6 +57,7 @@ void main() {
           NotificationAction(id: 'ack', title: 'Ack', opensApp: false),
         ],
       ),
+      context,
     );
 
     expect(lastOutgoing, isNotNull);
@@ -84,6 +87,7 @@ void main() {
     final adapter = MethodChannelNotificationAdapter();
     await adapter.show(
       const PendingNotification(id: 'n2', title: 't', body: 'b'),
+      context,
     );
 
     final args = Map<String, Object?>.from(lastOutgoing!.arguments as Map);

@@ -1,9 +1,7 @@
+import 'package:zuraffa_core/zuraffa_core.dart';
 import 'package:zuraffa_permissions/zuraffa_permissions.dart';
-import 'package:zuraffa/zuraffa.dart';
 
-import 'data/engagement/notification_engagement_reporter.dart';
 import 'data/inbox/notification_inbox_service.dart';
-import 'data/inbox/notification_inbox_store.dart';
 import 'data/permission/in_memory_notification_adapter.dart';
 import 'data/v2/notification_port_v2.dart';
 import 'domain/entities/enums/notification_importance.dart';
@@ -24,7 +22,8 @@ export 'data/inbox/notification_inbox_store.dart';
 ///   permissions: PermissionService(),
 ///   inbox: NotificationInboxService(),
 /// );
-/// if (await notifications.ensurePermission()) {
+/// final context = ZfaContext.root();
+/// if (await notifications.ensurePermission(context)) {
 ///   await notifications.showNow(id: 'welcome', title: 'Hi', body: 'You in?');
 /// }
 /// ```
@@ -40,13 +39,19 @@ class NotificationService {
   /// inbox bookkeeping).
   final NotificationInboxService? inbox;
 
+  /// The ambient context forwarded to the port and the permission
+  /// service; inject one to share a trace/deadline with the caller.
+  final ZfaContext context;
+
   NotificationService({
     NotificationPort? port,
     PermissionService? permissions,
     NotificationInboxService? inbox,
-  }) : port = port ?? _defaultNotificationPort(),
+    ZfaContext? context,
+  }) : port = port ?? defaultNotificationPort(),
        permissions = permissions ?? PermissionService(),
-       inbox = inbox;
+       inbox = inbox,
+       context = context ?? ZfaContext.root();
 
   /// Requests the notification permission if undetermined; returns
   /// whether notifications may be shown. Permanently-denied returns
@@ -54,8 +59,8 @@ class NotificationService {
   Future<bool> ensurePermission() async {
     // PermissionService.request resolves to a PermissionRequestResult
     // (scope + status + requestedAt); the gate reads its `.status`.
-    final result = await permissions.request('notifications');
-    final status = result.status;
+    final result = await permissions.request('notifications', context);
+    final status = result.valueOrNull?.status;
     return status == PermissionStatus.granted ||
         status == PermissionStatus.limited;
   }
@@ -85,7 +90,8 @@ class NotificationService {
       importance: importance,
       actions: actions,
     );
-    await port.show(notification);
+    final shown = await port.show(notification, context);
+    if (shown.isErr) return false;
     await inbox?.ingest(notification);
     return true;
   }
@@ -120,21 +126,26 @@ class NotificationService {
       scheduledAt: scheduledAt,
       actions: actions,
     );
-    await port.show(notification);
-    return true;
+    final shown = await port.show(notification, context);
+    return shown.isOk;
   }
 
   /// Cancels a pending notification; returns whether one was removed.
-  Future<bool> cancel(String id) => port.cancel(id);
+  Future<bool> cancel(String id) async =>
+      (await port.cancel(id, context)).valueOrNull ?? false;
 
   /// Cancels every pending notification.
-  Future<void> cancelAll() => port.cancelAll();
+  Future<void> cancelAll() async {
+    await port.cancelAll(context);
+  }
 
   /// Currently pending notifications (immediate + scheduled).
-  Future<List<PendingNotification>> pending() => port.pending();
+  Future<List<PendingNotification>> pending() async =>
+      (await port.pending(context)).valueOrNull ?? const [];
 
   /// Delivered so far (introspection/test surface).
-  Future<List<PendingNotification>> delivered() => port.delivered();
+  Future<List<PendingNotification>> delivered() async =>
+      (await port.delivered(context)).valueOrNull ?? const [];
 
   /// Click-to-navigate: routes a user tap through the inbox (mark read,
   /// resync the badge, report engagement) and returns the deeplink the
@@ -165,36 +176,5 @@ void setPlatformNotificationPortFactory(NotificationPort Function() factory) {
 /// The default [NotificationPort] when the caller injects none: the
 /// platform package's real adapter if one registered, otherwise the
 /// in-memory default.
-NotificationPort _defaultNotificationPort() =>
+NotificationPort defaultNotificationPort() =>
     _platformPortFactory?.call() ?? InMemoryNotificationAdapter();
-
-/// Registers the notification stack onto [getIt].
-void registerNotificationDependencies(
-  GetIt getIt, {
-  NotificationPort? port,
-  PermissionService? permissions,
-  NotificationInboxService? inbox,
-  NotificationEngagementReporter? engagement,
-  NotificationInboxStore? inboxStore,
-}) {
-  getIt
-    ..registerLazySingleton<NotificationPort>(
-      () => port ?? _defaultNotificationPort(),
-    )
-    ..registerLazySingleton<NotificationInboxService>(
-      () =>
-          inbox ??
-          NotificationInboxService(
-            store: inboxStore,
-            port: getIt<NotificationPort>(),
-            engagement: engagement,
-          ),
-    )
-    ..registerLazySingleton<NotificationService>(
-      () => NotificationService(
-        port: getIt<NotificationPort>(),
-        permissions: permissions,
-        inbox: getIt<NotificationInboxService>(),
-      ),
-    );
-}

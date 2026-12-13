@@ -39,10 +39,10 @@ class NotifExampleApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'Zuraffa Notifications Example',
-        theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
-        home: const NotifHome(),
-      );
+    title: 'Zuraffa Notifications Example',
+    theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
+    home: const NotifHome(),
+  );
 }
 
 class NotifHome extends StatefulWidget {
@@ -71,7 +71,10 @@ class _NotifHomeState extends State<NotifHome> {
 
   Future<void> _checkStatus() async {
     await _updateStatus('Checking...');
-    final status = await _notifications.permissions.check('notifications');
+    final status = await _notifications.permissions.check(
+      'notifications',
+      _notifications.context,
+    );
     await _updateStatus('Status: $status');
   }
 
@@ -105,7 +108,9 @@ class _NotifHomeState extends State<NotifHome> {
 
   Future<void> _listPending() async {
     final pending = await _notifications.pending();
-    await _updateStatus('Pending: ${pending.length} — ${pending.map((n) => n.id).join(", ")}');
+    await _updateStatus(
+      'Pending: ${pending.length} — ${pending.map((n) => n.id).join(", ")}',
+    );
   }
 
   @override
@@ -117,46 +122,46 @@ class _NotifHomeState extends State<NotifHome> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Zuraffa Notifications')),
-        body: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    appBar: AppBar(title: const Text('Zuraffa Notifications')),
+    body: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(_status, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 24),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
             children: [
-              Text(_status, style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 24),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: [
-                  ElevatedButton(
-                    onPressed: _requestPermission,
-                    child: const Text('Request Permission'),
-                  ),
-                  ElevatedButton(
-                    onPressed: _checkStatus,
-                    child: const Text('Check Status'),
-                  ),
-                  ElevatedButton(
-                    onPressed: _showNotification,
-                    child: const Text('Send Now'),
-                  ),
-                  ElevatedButton(
-                    onPressed: _showScheduled,
-                    child: const Text('Schedule +5s'),
-                  ),
-                  ElevatedButton(
-                    onPressed: _cancelAll,
-                    child: const Text('Cancel All'),
-                  ),
-                  ElevatedButton(
-                    onPressed: _listPending,
-                    child: const Text('List Pending'),
-                  ),
-                ],
+              ElevatedButton(
+                onPressed: _requestPermission,
+                child: const Text('Request Permission'),
+              ),
+              ElevatedButton(
+                onPressed: _checkStatus,
+                child: const Text('Check Status'),
+              ),
+              ElevatedButton(
+                onPressed: _showNotification,
+                child: const Text('Send Now'),
+              ),
+              ElevatedButton(
+                onPressed: _showScheduled,
+                child: const Text('Schedule +5s'),
+              ),
+              ElevatedButton(
+                onPressed: _cancelAll,
+                child: const Text('Cancel All'),
+              ),
+              ElevatedButton(
+                onPressed: _listPending,
+                child: const Text('List Pending'),
               ),
             ],
           ),
-        ),
-      );
+        ],
+      ),
+    ),
+  );
 }

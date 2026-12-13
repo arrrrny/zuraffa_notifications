@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:zuraffa_core/zuraffa_core.dart';
+
 import '../../domain/entities/inbox_notification/inbox_notification.dart';
 import '../../domain/entities/inbox_notification/inbox_notification_read_state.dart';
 import '../../domain/permission/notification_port.dart';
@@ -39,11 +41,17 @@ class NotificationInboxService {
 
   final FaultTolerantEngagementReporter? _faultTolerant;
 
+  /// The ambient context forwarded to the [NotificationPort] (the badge
+  /// sync is the only port call this engine makes).
+  final ZfaContext context;
+
   NotificationInboxService({
     NotificationInboxStore? store,
     this.port,
     NotificationEngagementReporter? engagement,
+    ZfaContext? context,
   }) : store = store ?? InMemoryNotificationInboxStore(),
+       context = context ?? ZfaContext.root(),
        _faultTolerant = engagement == null
            ? null
            : FaultTolerantEngagementReporter(engagement);
@@ -55,7 +63,7 @@ class NotificationInboxService {
     PendingNotification notification, {
     int? receivedAt,
   }) async {
-    final entry = InboxNotification(
+    final entry = InboxNotification.fromTrusted(
       id: notification.id,
       title: notification.title,
       body: notification.body,
@@ -275,7 +283,7 @@ class NotificationInboxService {
   Future<void> syncBadge() async {
     final target = port;
     if (target == null) return;
-    await target.setBadgeCount(await unreadCount());
+    await target.setBadgeCount(await unreadCount(), context);
   }
 
   Future<void> _reportEngagement(NotificationEngagementEvent event) async {

@@ -1,23 +1,26 @@
 import 'package:test/test.dart';
-import 'package:zuraffa/zuraffa.dart' show GetIt;
+import 'package:zuraffa_core/zuraffa_core.dart';
 import 'package:zuraffa_notifications/zuraffa_notifications.dart';
 import 'package:zuraffa_permissions/zuraffa_permissions.dart';
 
 /// Spec `001-notification-port` — port contract, in-memory scheduler, and
 /// the permission-gated service (pure Dart, real in-memory adapters).
 void main() {
+  final context = ZfaContext.root();
+
   group('NotificationPort — in-memory adapter', () {
     test('immediate notifications deliver straight away', () async {
       final port = InMemoryNotificationAdapter();
 
       await port.show(
         const PendingNotification(id: 'n1', title: 'Hi', body: 'There'),
+        context,
       );
 
-      expect(await port.delivered(), hasLength(1));
-      expect((await port.delivered()).first.id, 'n1');
+      expect((await port.delivered(context)).valueOrNull, hasLength(1));
+      expect((await port.delivered(context)).valueOrNull!.first.id, 'n1');
       expect(
-        await port.pending(),
+        (await port.pending(context)).valueOrNull,
         isEmpty,
         reason: 'immediate delivery leaves nothing pending',
       );
@@ -33,19 +36,20 @@ void main() {
           body: 'Ping',
           scheduledAt: 5000,
         ),
+        context,
       );
 
-      expect(await port.pending(), hasLength(1));
-      expect(await port.delivered(), isEmpty);
+      expect((await port.pending(context)).valueOrNull, hasLength(1));
+      expect((await port.delivered(context)).valueOrNull, isEmpty);
 
       // Before the deadline: nothing fires.
       expect(await port.deliverDue(4999), 0);
-      expect(await port.delivered(), isEmpty);
+      expect((await port.delivered(context)).valueOrNull, isEmpty);
 
       // At/after the deadline: it fires exactly once.
       expect(await port.deliverDue(5000), 1);
-      expect((await port.delivered()).first.id, 's1');
-      expect(await port.pending(), isEmpty);
+      expect((await port.delivered(context)).valueOrNull!.first.id, 's1');
+      expect((await port.pending(context)).valueOrNull, isEmpty);
       expect(await port.deliverDue(6000), 0, reason: 'no double delivery');
     });
 
@@ -59,6 +63,7 @@ void main() {
           body: 'b',
           scheduledAt: 5000,
         ),
+        context,
       );
       await port.show(
         const PendingNotification(
@@ -67,39 +72,46 @@ void main() {
           body: 'b',
           scheduledAt: 9000,
         ),
+        context,
       );
 
-      final pending = await port.pending();
+      final pending = (await port.pending(context)).valueOrNull!;
       expect(pending, hasLength(1));
       expect(pending.first.title, 'Second');
       expect(pending.first.scheduledAt, 9000);
     });
 
     test('cancel removes pending; cancelAll clears everything', () async {
-      final port = InMemoryNotificationAdapter()
-        ..show(
-          const PendingNotification(
-            id: 'a',
-            title: 'A',
-            body: 'b',
-            scheduledAt: 100,
-          ),
-        )
-        ..show(
-          const PendingNotification(
-            id: 'b',
-            title: 'B',
-            body: 'b',
-            scheduledAt: 100,
-          ),
-        );
+      final port = InMemoryNotificationAdapter();
+      await port.show(
+        const PendingNotification(
+          id: 'a',
+          title: 'A',
+          body: 'b',
+          scheduledAt: 100,
+        ),
+        context,
+      );
+      await port.show(
+        const PendingNotification(
+          id: 'b',
+          title: 'B',
+          body: 'b',
+          scheduledAt: 100,
+        ),
+        context,
+      );
 
-      expect(await port.cancel('a'), isTrue);
-      expect(await port.cancel('a'), isFalse, reason: 'already cancelled');
-      expect(await port.pending(), hasLength(1));
+      expect((await port.cancel('a', context)).valueOrNull, isTrue);
+      expect(
+        (await port.cancel('a', context)).valueOrNull,
+        isFalse,
+        reason: 'already cancelled',
+      );
+      expect((await port.pending(context)).valueOrNull, hasLength(1));
 
-      await port.cancelAll();
-      expect(await port.pending(), isEmpty);
+      await port.cancelAll(context);
+      expect((await port.pending(context)).valueOrNull, isEmpty);
     });
 
     test('the deliverable gate simulates OS-level blocking', () async {
@@ -108,12 +120,16 @@ void main() {
 
       await port.show(
         const PendingNotification(id: 'ok', title: 't', body: 'b'),
+        context,
       );
       await port.show(
         const PendingNotification(id: 'blocked', title: 't', body: 'b'),
+        context,
       );
 
-      expect((await port.delivered()).map((n) => n.id), ['ok']);
+      expect((await port.delivered(context)).valueOrNull!.map((n) => n.id), [
+        'ok',
+      ]);
     });
   });
 
@@ -203,19 +219,34 @@ void main() {
     });
   });
 
-  group('registerNotificationDependencies', () {
-    test('wires port + service onto GetIt with an injected permission '
-        'service', () async {
-      final getIt = GetIt.asNewInstance();
-      final permissions = PermissionService(
-        port: InMemoryPermissionAdapter()
-          ..setPromptOutcome('notifications', PermissionStatus.granted),
+  group('NotificationsModule', () {
+    test('declares its dependency and wires the stack without GetIt', () async {
+      final module = NotificationsModule(
+        port: InMemoryNotificationAdapter(),
+        permissions: PermissionService(
+          port: InMemoryPermissionAdapter()
+            ..setPromptOutcome('notifications', PermissionStatus.granted),
+        ),
       );
-      registerNotificationDependencies(getIt, permissions: permissions);
 
-      final service = getIt<NotificationService>();
-      expect(await service.showNow(id: 'di', title: 't', body: 'b'), isTrue);
-      expect(await service.delivered(), hasLength(1));
+      expect(module.id, 'zuraffa_notifications');
+      expect(module.dependsOn, {'zuraffa_permissions'});
+
+      final registry = ZfaTypeRegistry();
+      module.registerDescriptors(registry);
+      expect(registry.typeNames, isNotEmpty);
+
+      expect((await module.start(context)).isOk, isTrue);
+      expect(module.isStarted, isTrue);
+      expect(
+        await module.service.showNow(id: 'di', title: 't', body: 'b'),
+        isTrue,
+      );
+      expect(await module.service.delivered(), hasLength(1));
+
+      await module.stop();
+      await module.stop();
+      expect(module.isStarted, isFalse);
     });
   });
 }

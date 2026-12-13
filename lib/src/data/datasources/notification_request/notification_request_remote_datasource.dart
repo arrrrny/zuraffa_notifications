@@ -1,37 +1,42 @@
-// GENERATED - DO NOT EDIT
-import 'package:zuraffa/zuraffa.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
 
 import '../../../domain/entities/notification_request/notification_request.dart';
+import '../../../domain/query/entity_query.dart';
 import 'notification_request_datasource.dart';
 
+/// The remote persistence seam for [NotificationRequest] entities.
+///
+/// This package ships the pure-Dart in-memory store; a host app supplies a
+/// backed implementation of the same contract. Until one is wired, every
+/// operation answers a typed `Err` instead of throwing.
 class NotificationRequestRemoteDataSource
-    with Loggable, FailureHandler
     implements NotificationRequestDataSource {
   @override
-  Future<NotificationRequest> create(
+  Future<Result<NotificationRequest, AppFailure>> create(
     NotificationRequest notificationRequest,
-  ) async {
-    throw UnimplementedError('Implement remote create');
-  }
+    ZfaContext context,
+  ) async => Err(_unimplemented('create'));
 
   @override
-  Future<NotificationRequest> get(
-    QueryParams<NotificationRequest> params,
-  ) async {
-    throw UnimplementedError('Implement remote get');
-  }
+  Future<Result<NotificationRequest, AppFailure>> get(
+    EntityQuery query,
+    ZfaContext context,
+  ) async => Err(_unimplemented('get'));
 
   @override
-  Future<List<NotificationRequest>> getList(
-    ListQueryParams<NotificationRequest> params,
-  ) async {
-    throw UnimplementedError('Implement remote getList');
-  }
+  Future<Result<List<NotificationRequest>, AppFailure>> getList(
+    EntityQuery query,
+    ZfaContext context,
+  ) async => Err(_unimplemented('getList'));
 
   @override
-  Future<void> delete(DeleteParams<String> params) async {
-    throw UnimplementedError('Implement remote delete');
-  }
+  Future<Result<void, AppFailure>> delete(
+    EntityQuery query,
+    ZfaContext context,
+  ) async => Err(_unimplemented('delete'));
+
+  static AppFailure _unimplemented(String op) => AppFailure.unexpected(
+    message: 'Implement remote $op',
+    code: 'unimplemented_remote',
+  );
 }
-
-// END GENERATED
