@@ -27,8 +27,8 @@ fi
 # hard error: the gate never compiles against a resolution it cannot verify
 PAIRS=(
   "zuraffa_notifications=.."
-  "zuraffa_notifications_platform_interface=../zuraffa_notifications_platform_interface"
-  "zuraffa_notifications_macos=../zuraffa_notifications_macos"
+  "zuraffa_notifications_platform_interface=../packages/zuraffa_notifications_platform_interface"
+  "zuraffa_notifications_macos=../packages/zuraffa_notifications_macos"
   "zuraffa_permissions=../../zuraffa_permissions/packages/zuraffa_permissions"
   "zuraffa_permissions_platform_interface=../../zuraffa_permissions/packages/zuraffa_permissions_platform_interface"
   "zuraffa_permissions_macos=../../zuraffa_permissions/packages/zuraffa_permissions_macos"

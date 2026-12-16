@@ -1,7 +1,11 @@
 import 'dart:async';
 import 'dart:io';
 
+// Flutter 3.50 deprecates material.dart in favour of material_ui; the example
+// keeps the stable Material API until that migration lands.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
 import 'package:zuraffa_notifications/zuraffa_notifications.dart';
 import 'package:zuraffa_notifications_macos/zuraffa_notifications_macos.dart';
 import 'package:zuraffa_notifications_platform_interface/zuraffa_notifications_platform_interface.dart';
@@ -14,7 +18,7 @@ void main() {
   ZuraffaNotificationsMacOS.registerWith();
   ZuraffaPermissionsMacOS.registerWith();
   // Wire tap forwarding AFTER the binding is initialized.
-  MethodChannelZuraffaNotifications.listenForTaps();
+  unawaited(ZuraffaNotificationsPlatform.instance.listenForTaps());
   runApp(const NotifExampleApp());
   // Headless verification: ZURAFFA_NOTIF_SELFTEST=1 sends a real
   // notification a few seconds after launch so agents/CI can confirm the
@@ -26,12 +30,13 @@ Future<void> _selfTestIfRequested() async {
   if (Platform.environment['ZURAFFA_NOTIF_SELFTEST'] != '1') return;
   final notifications = NotificationService();
   await Future<void>.delayed(const Duration(seconds: 3));
-  final ok = await notifications.showNow(
+  final result = await notifications.showNow(
     id: 'selftest-${DateTime.now().millisecondsSinceEpoch}',
     title: 'Zuraffa self-test',
     body: 'Sent via ZURAFFA_NOTIF_SELFTEST=1',
+    context: ZfaContext.root(),
   );
-  debugPrint('[NotifExample] selftest send result: $ok');
+  debugPrint('[NotifExample] selftest send result: ${result.isOk}');
 }
 
 class NotifExampleApp extends StatelessWidget {
@@ -54,6 +59,7 @@ class NotifHome extends StatefulWidget {
 
 class _NotifHomeState extends State<NotifHome> {
   final _notifications = NotificationService();
+  final _context = ZfaContext.root();
   String _status = 'Tap a button';
   int _counter = 0;
 
@@ -64,16 +70,18 @@ class _NotifHomeState extends State<NotifHome> {
   Future<void> _requestPermission() async {
     await _updateStatus('Requesting permission...');
     debugPrint('[NotifExample] ensurePermission() calling...');
-    final granted = await _notifications.ensurePermission();
+    final granted = await _notifications.ensurePermission(_context);
     debugPrint('[NotifExample] ensurePermission() returned: $granted');
-    await _updateStatus(granted ? 'Permission GRANTED' : 'Permission DENIED');
+    await _updateStatus(
+      granted.valueOrNull == true ? 'Permission GRANTED' : 'Permission DENIED',
+    );
   }
 
   Future<void> _checkStatus() async {
     await _updateStatus('Checking...');
     final status = await _notifications.permissions.check(
       'notifications',
-      _notifications.context,
+      _context,
     );
     await _updateStatus('Status: $status');
   }
@@ -81,33 +89,39 @@ class _NotifHomeState extends State<NotifHome> {
   Future<void> _showNotification() async {
     _counter++;
     await _updateStatus('Sending notification #$_counter...');
-    final ok = await _notifications.showNow(
+    final result = await _notifications.showNow(
       id: 'test-$_counter',
       title: 'Zuraffa Notifications',
       body: 'Notification #$_counter from the example app',
+      context: _context,
     );
-    await _updateStatus(ok ? 'Sent #$_counter' : 'Blocked (no permission)');
+    await _updateStatus(
+      result.isOk ? 'Sent #$_counter' : 'Blocked: ${result.errorOrNull}',
+    );
   }
 
   Future<void> _showScheduled() async {
     final at = DateTime.now().add(const Duration(seconds: 5));
     await _updateStatus('Scheduling for ${at.second}s from now...');
-    final ok = await _notifications.showScheduled(
+    final result = await _notifications.showScheduled(
       id: 'scheduled-${DateTime.now().millisecondsSinceEpoch}',
       title: 'Scheduled',
       body: 'Fires at ${at.hour}:${at.minute}:${at.second}',
       scheduledAt: at.millisecondsSinceEpoch,
+      context: _context,
     );
-    await _updateStatus(ok ? 'Scheduled' : 'Blocked (no permission)');
+    await _updateStatus(
+      result.isOk ? 'Scheduled' : 'Blocked: ${result.errorOrNull}',
+    );
   }
 
   Future<void> _cancelAll() async {
-    await _notifications.cancelAll();
+    await _notifications.cancelAll(_context);
     await _updateStatus('Cancelled all');
   }
 
   Future<void> _listPending() async {
-    final pending = await _notifications.pending();
+    final pending = (await _notifications.pending(_context)).valueOrNull ?? const [];
     await _updateStatus(
       'Pending: ${pending.length} — ${pending.map((n) => n.id).join(", ")}',
     );

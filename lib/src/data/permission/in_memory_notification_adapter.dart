@@ -1,10 +1,12 @@
+import 'dart:async';
+
 import 'package:zuraffa_core/zuraffa_core.dart';
 
 import '../../domain/permission/notification_port.dart';
 
 /// Pure-Dart default adapter: an in-memory notification scheduler +
 /// delivery log (the seams tests drive).
-class InMemoryNotificationAdapter implements NotificationPort {
+class InMemoryNotificationAdapter extends NotificationPort {
   /// Delivered notifications in delivery order.
   final List<PendingNotification> deliveredLog = [];
 
@@ -20,61 +22,55 @@ class InMemoryNotificationAdapter implements NotificationPort {
   /// The last badge count set through [setBadgeCount].
   int badgeCount = 0;
 
+  static const ZfaPlatformCallGuard _guard = ZfaPlatformCallGuard();
+
+  /// Runs [body] under [context]: a cancelled/expired context answers its
+  /// typed failure instead of throwing.
+  Future<Result<T, AppFailure>> _run<T>(
+    ZfaContext context,
+    FutureOr<T> Function() body,
+  ) => _guard.run(() async => body(), context: context);
+
   @override
   Future<Result<void, AppFailure>> show(
     PendingNotification notification,
     ZfaContext context,
-  ) async {
-    context.throwIfCancelled();
-    final scheduledAt = notification.scheduledAt;
-    if (scheduledAt == null) {
-      // Immediate notifications deliver straight away (nothing pending);
-      // scheduled ones stay pending until [deliverDue] runs.
-      await _deliver(notification);
-      return const Ok<void, AppFailure>(null);
-    }
-    _pending[notification.id] = notification;
-    return const Ok<void, AppFailure>(null);
+  ) {
+    return _run(context, () async {
+      final scheduledAt = notification.scheduledAt;
+      if (scheduledAt == null) {
+        // Immediate notifications deliver straight away (nothing pending);
+        // scheduled ones stay pending until [deliverDue] runs.
+        await _deliver(notification);
+      } else {
+        _pending[notification.id] = notification;
+      }
+    });
   }
 
   @override
-  Future<Result<bool, AppFailure>> cancel(String id, ZfaContext context) async {
-    context.throwIfCancelled();
-    return Ok(_pending.remove(id) != null);
-  }
+  Future<Result<bool, AppFailure>> cancel(String id, ZfaContext context) =>
+      _run(context, () => _pending.remove(id) != null);
 
   @override
-  Future<Result<void, AppFailure>> cancelAll(ZfaContext context) async {
-    context.throwIfCancelled();
-    _pending.clear();
-    return const Ok<void, AppFailure>(null);
-  }
+  Future<Result<void, AppFailure>> cancelAll(ZfaContext context) =>
+      _run(context, _pending.clear);
 
   @override
   Future<Result<List<PendingNotification>, AppFailure>> pending(
     ZfaContext context,
-  ) async {
-    context.throwIfCancelled();
-    return Ok(List.unmodifiable(_pending.values));
-  }
+  ) => _run(context, () => List.unmodifiable(_pending.values));
 
   @override
   Future<Result<List<PendingNotification>, AppFailure>> delivered(
     ZfaContext context,
-  ) async {
-    context.throwIfCancelled();
-    return Ok(List.unmodifiable(deliveredLog));
-  }
+  ) => _run(context, () => List.unmodifiable(deliveredLog));
 
   @override
   Future<Result<void, AppFailure>> setBadgeCount(
     int count,
     ZfaContext context,
-  ) async {
-    context.throwIfCancelled();
-    badgeCount = count;
-    return const Ok<void, AppFailure>(null);
-  }
+  ) => _run(context, () => badgeCount = count);
 
   /// Delivers every pending notification whose scheduledAt has passed
   /// [now] (epoch ms) — the scheduler tick a platform adapter maps to its

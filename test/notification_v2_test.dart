@@ -92,21 +92,32 @@ void main() {
         );
 
         expect(
-          await service.showNow(id: 'v2-now', title: 't', body: 'b'),
+          (await service.showNow(
+            id: 'v2-now',
+            title: 't',
+            body: 'b',
+            context: context,
+          )).isOk,
           isTrue,
         );
         expect(
-          await service.showScheduled(
+          (await service.showScheduled(
             id: 'v2-later',
             title: 't',
             body: 'b',
             scheduledAt: 9000,
-          ),
+            context: context,
+          )).isOk,
           isTrue,
         );
 
-        expect((await service.delivered()).map((n) => n.id), ['v2-now']);
-        expect((await service.pending()).map((n) => n.id), ['v2-later']);
+        expect(
+          (await service.delivered(context)).valueOrNull!.map((n) => n.id),
+          ['v2-now'],
+        );
+        expect((await service.pending(context)).valueOrNull!.map((n) => n.id), [
+          'v2-later',
+        ]);
       },
     );
   });

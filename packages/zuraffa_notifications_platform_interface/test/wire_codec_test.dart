@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zuraffa_notifications/zuraffa_notifications.dart';
 
-import '../lib/src/notification_wire_codec.dart';
+import 'package:zuraffa_notifications_platform_interface/src/notification_wire_codec.dart';
 
 void main() {
   group('toWireMap', () {

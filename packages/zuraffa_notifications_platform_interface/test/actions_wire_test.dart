@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zuraffa_core/zuraffa_core.dart';
@@ -98,10 +96,12 @@ void main() {
     'listenForTaps surfaces the typed text from a text-input action',
     () async {
       final taps = <NotificationInteraction>[];
-      final sub = MethodChannelZuraffaNotifications.taps.listen(taps.add);
+      final platform = MethodChannelZuraffaNotifications();
+      final sub = platform.taps.listen(taps.add);
       addTearDown(sub.cancel);
+      addTearDown(notificationTapRouters.resetForTesting);
 
-      MethodChannelZuraffaNotifications.listenForTaps();
+      await platform.listenForTaps();
 
       final data = const StandardMethodCodec().encodeMethodCall(
         const MethodCall('onNotificationTap', {
@@ -127,12 +127,52 @@ void main() {
     },
   );
 
+  test(
+    'disposing one instance keeps the shared handler for the others',
+    () async {
+      final taps = <NotificationInteraction>[];
+      final first = MethodChannelZuraffaNotifications();
+      final second = MethodChannelZuraffaNotifications();
+      final sub = notificationTapRouter.taps.listen(taps.add);
+      addTearDown(sub.cancel);
+      addTearDown(notificationTapRouters.resetForTesting);
+
+      await first.listenForTaps();
+      await second.listenForTaps();
+      await first.dispose();
+
+      final data = const StandardMethodCodec().encodeMethodCall(
+        const MethodCall('onNotificationTap', {
+          'id': 'n5',
+          'actionId': 'default',
+        }),
+      );
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+            MethodChannelZuraffaNotifications.channel.name,
+            data,
+            (_) {},
+          );
+
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        taps,
+        hasLength(1),
+        reason: 'the second instance still owns the wiring',
+      );
+
+      await second.dispose();
+    },
+  );
+
   test('plain body taps keep text null', () async {
     final taps = <NotificationInteraction>[];
-    final sub = MethodChannelZuraffaNotifications.taps.listen(taps.add);
+    final platform = MethodChannelZuraffaNotifications();
+    final sub = platform.taps.listen(taps.add);
     addTearDown(sub.cancel);
+    addTearDown(notificationTapRouters.resetForTesting);
 
-    MethodChannelZuraffaNotifications.listenForTaps();
+    await platform.listenForTaps();
 
     final data = const StandardMethodCodec().encodeMethodCall(
       const MethodCall('onNotificationTap', {

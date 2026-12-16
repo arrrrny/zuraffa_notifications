@@ -25,6 +25,7 @@ export 'src/data/engagement/notification_engagement_reporter.dart';
 
 // ── v2: actions, channels, interaction stream ─────────────────────────
 export 'src/data/v2/notification_port_v2.dart';
+export 'src/data/v2/notification_tap_router.dart';
 export 'src/domain/entities/enums/notification_importance.dart';
 export 'src/domain/entities/notification_request/notification_request.dart';
 export 'src/domain/entities/scheduled_notification/scheduled_notification.dart';

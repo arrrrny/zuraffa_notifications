@@ -177,7 +177,11 @@ void main() {
     '--plan parses this repo\'s real workflow and executes nothing',
     () async {
       expectFile(gate, 'the local CI gate');
-      final result = await runGate(['--plan']);
+      final result = await runGate([
+        '--plan',
+        '--workflow',
+        '.github/workflows/publish-gate.yml',
+      ]);
       expect(result.exitCode, 0, reason: '--plan failed:\n${result.stderr}');
       final out = result.stdout as String;
       expect(

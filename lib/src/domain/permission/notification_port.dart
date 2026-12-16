@@ -61,7 +61,16 @@ class PendingNotification {
 /// Every method takes the ambient [ZfaContext] as its trailing
 /// parameter and returns a typed [Result]: a platform failure is an
 /// `Err(AppFailure)`, never a thrown raw exception.
-abstract class NotificationPort {
+///
+/// A port is a [ZfaPlatformPort]: [dispose] releases whatever native
+/// resources it holds (the default is nothing). Platform packages register
+/// their adapter in `platformNotificationPorts`, whose lifecycle the
+/// module owns.
+abstract class NotificationPort implements ZfaPlatformPort {
+  /// Releases the resources this port holds. Idempotent, never throws.
+  @override
+  Future<void> dispose() async {}
+
   /// Shows (or schedules, when [notification.scheduledAt] is set) a
   /// notification. Same id overwrites the pending notification.
   Future<Result<void, AppFailure>> show(

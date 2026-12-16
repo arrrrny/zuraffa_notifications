@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  mutation-scope.xml — the mutation gate's sweep config for zuraffa_notifications.
+
+  The scope is the hand-written half of `lib/`: every hand-written source is
+  pure-unit and mutation-testable. Generated `*.zorphy.dart` parts are NOT in
+  scope (their bodies are emitted; a survivor there is a generator defect, not
+  a package defect) and are covered by their contract tests instead.
+
+  Run from the package root:
+
+    dart run mutation_test -f all -o mutation-out mutation-scope.xml
+    dart run zuraffa_mutation_gate:zmutation_gate \
+      --config mutation-scope.xml \
+      --report mutation-out/mutation-test.xunit.xml \
+      --require-cover --allow-zero-mutants
+
+  Every mutant must be killed by the unit suite; a survivor is a gap in the
+  tests, never an accepted equivalent.
+-->
+<mutations version="1.2">
+  <files>
+    <file>lib/src/data/datasources/notification_request/notification_request_datasource.dart</file>
+    <file>lib/src/data/datasources/notification_request/notification_request_remote_datasource.dart</file>
+    <file>lib/src/data/engagement/notification_engagement_reporter.dart</file>
+    <file>lib/src/data/inbox/notification_inbox_service.dart</file>
+    <file>lib/src/data/inbox/notification_inbox_store.dart</file>
+    <file>lib/src/data/permission/in_memory_notification_adapter.dart</file>
+    <file>lib/src/data/repositories/data_notification_request_repository.dart</file>
+    <file>lib/src/data/v2/notification_port_v2.dart</file>
+    <file>lib/src/data/v2/notification_tap_router.dart</file>
+    <file>lib/src/domain/entities/enums/notification_importance.dart</file>
+    <file>lib/src/domain/entities/enums/notification_permission_outcome.dart</file>
+    <file>lib/src/domain/entities/inbox_notification/inbox_notification.dart</file>
+    <file>lib/src/domain/entities/inbox_notification/inbox_notification_read_state.dart</file>
+    <file>lib/src/domain/entities/notification_action/notification_action.dart</file>
+    <file>lib/src/domain/entities/notification_content/notification_content.dart</file>
+    <file>lib/src/domain/entities/notification_request/notification_request.dart</file>
+    <file>lib/src/domain/entities/scheduled_notification/scheduled_notification.dart</file>
+    <file>lib/src/domain/permission/notification_port.dart</file>
+    <file>lib/src/domain/query/entity_query.dart</file>
+    <file>lib/src/domain/repositories/notification_request_repository.dart</file>
+    <file>lib/src/domain/usecases/notification_request/create_notification_request_usecase.dart</file>
+    <file>lib/src/domain/usecases/notification_request/delete_notification_request_usecase.dart</file>
+    <file>lib/src/domain/usecases/notification_request/get_notification_request_list_usecase.dart</file>
+    <file>lib/src/domain/usecases/notification_request/get_notification_request_usecase.dart</file>
+    <file>lib/src/module/notifications_module.dart</file>
+    <file>lib/src/notification_service.dart</file>
+    <file>lib/zuraffa_notifications.dart</file>
+  </files>
+  <commands>
+    <command group="test" expected-return="0" working-directory="." timeout="900">dart test -j 2 test</command>
+  </commands>
+</mutations>

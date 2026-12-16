@@ -9,13 +9,16 @@ build/
 worktrees/
 
 # Flutter plugin build artifacts (federated platform packages)
-zuraffa_notifications_platform_interface/.dart_tool/
-zuraffa_notifications_android/.dart_tool/
-zuraffa_notifications_android/build/
-zuraffa_notifications_ios/.dart_tool/
-zuraffa_notifications_ios/.flutter-plugins*
-zuraffa_notifications_macos/.dart_tool/
-zuraffa_notifications_macos/.flutter-plugins*
+packages/zuraffa_notifications_platform_interface/.dart_tool/
+packages/zuraffa_notifications_android/.dart_tool/
+packages/zuraffa_notifications_android/build/
+packages/zuraffa_notifications_ios/.dart_tool/
+packages/zuraffa_notifications_ios/.flutter-plugins*
+packages/zuraffa_notifications_macos/.dart_tool/
+packages/zuraffa_notifications_macos/.flutter-plugins*
 
 # Local dev resolution only (never committed)
 pubspec_overrides.yaml
+
+# Mutation gate output
+mutation-out/

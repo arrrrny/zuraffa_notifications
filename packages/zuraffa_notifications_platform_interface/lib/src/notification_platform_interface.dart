@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
+import 'package:zuraffa_notifications/zuraffa_notifications.dart';
 
 /// Wire vocabulary for notification importance over the channel.
 abstract final class NotificationImportanceWire {
@@ -63,7 +67,8 @@ abstract final class NotificationImportanceWire {
 ///   deeplink?, text?) — the plugins invoke it when the user taps;
 ///   `text` carries what the user typed into a text-input action
 ///   (absent for plain body taps and plain action buttons).
-abstract class ZuraffaNotificationsPlatform extends PlatformInterface {
+abstract class ZuraffaNotificationsPlatform extends PlatformInterface
+    implements ZfaPlatformPort {
   /// Constructs a platform interface.
   ZuraffaNotificationsPlatform() : super(token: _token);
 
@@ -106,6 +111,26 @@ abstract class ZuraffaNotificationsPlatform extends PlatformInterface {
   /// Sets the app badge count (iOS icon badge / macOS dock label /
   /// Android best-effort, launcher-dependent).
   Future<void> setBadgeCount(int count);
+
+  /// The stream of notification taps the native plugins forward as
+  /// `onNotificationTap` invocations.
+  ///
+  /// Backed by the process-wide [notificationTapRouter], which
+  /// `NotificationsModule.stop()` closes and recreates.
+  Stream<NotificationInteraction> get taps => notificationTapRouter.taps;
+
+  /// Wires the channel's native→Dart tap events onto [taps].
+  ///
+  /// Must be called AFTER the Flutter binding is initialized (from
+  /// `main()` after `WidgetsFlutterBinding.ensureInitialized()`, or a
+  /// post-frame callback): calling it during plugin registration throws
+  /// because the binary messenger is not yet available. Idempotent.
+  Future<void> listenForTaps() async {}
+
+  /// Releases everything this platform holds (the tap handler and any
+  /// native resources). Idempotent, never throws.
+  @override
+  Future<void> dispose() async {}
 }
 
 /// The fallback used before a platform package registers: every

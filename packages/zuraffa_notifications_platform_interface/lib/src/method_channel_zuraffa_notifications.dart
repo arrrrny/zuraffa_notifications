@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
 
 import 'notification_platform_interface.dart';
 import 'notification_wire_codec.dart';
@@ -66,40 +65,63 @@ class MethodChannelZuraffaNotifications extends ZuraffaNotificationsPlatform {
     await channel.invokeMethod<void>('setBadgeCount', count);
   }
 
-  /// The stream of notification taps the native plugins forward as
-  /// `onNotificationTap` invocations. Subscribe and route each
-  /// interaction into [NotificationInboxService.handleTap] (or your
-  /// own router). Taps on text-input actions surface the typed text
-  /// as [NotificationInteraction.text].
-  static final StreamController<NotificationInteraction> _taps =
-      StreamController.broadcast();
+  bool _tapsWired = false;
 
-  static Stream<NotificationInteraction> get taps => _taps.stream;
+  /// How many live instances have the shared channel's tap handler wired.
+  /// The channel and its handler are static, so the handler is uninstalled
+  /// only when the last owner releases it.
+  static int _tapWiringOwners = 0;
 
-  /// Wires the channel's native→Dart tap events onto the [taps]
-  /// stream. Must be called AFTER the Flutter binding is initialized
-  /// (i.e. from main() after WidgetsFlutterBinding.ensureInitialized(),
-  /// or from a post-frame callback). Calling this during plugin
-  /// registration will throw because the binary messenger is not yet
-  /// available.
-  static void listenForTaps() {
-    channel.setMethodCallHandler((call) async {
-      if (call.method != 'onNotificationTap') return null;
-      final args = call.arguments;
-      if (args is Map) {
-        _taps.add(
-          NotificationWireCodec.tapFromMap(
-            args,
-            timestampMillis: DateTime.now().millisecondsSinceEpoch,
-          ),
-        );
+  /// Wires the channel's native→Dart tap events onto [taps] and tells
+  /// native the Dart handler is live so a buffered cold-start tap
+  /// (Android holds the launcher intent until now) is flushed.
+  ///
+  /// Must be called AFTER the Flutter binding is initialized (from
+  /// `main()` after `WidgetsFlutterBinding.ensureInitialized()`, or a
+  /// post-frame callback). Implementations without buffering just ignore
+  /// the `tapsReady` call. Idempotent.
+  @override
+  Future<void> listenForTaps() async {
+    channel.setMethodCallHandler(_handleMethodCall);
+    if (!_tapsWired) {
+      _tapsWired = true;
+      _tapWiringOwners++;
+    }
+    try {
+      await channel.invokeMethod<void>('tapsReady');
+    } on MissingPluginException {
+      // No native handler is registered (desktop/web/tests): the
+      // `tapsReady` hint is best-effort and the Dart side is still wired.
+    }
+  }
+
+  static Future<dynamic> _handleMethodCall(MethodCall call) async {
+    if (call.method != 'onNotificationTap') return null;
+    final args = call.arguments;
+    if (args is Map) {
+      notificationTapRouter.add(
+        NotificationWireCodec.tapFromMap(
+          args,
+          timestampMillis: DateTime.now().millisecondsSinceEpoch,
+        ),
+      );
+    }
+    return null;
+  }
+
+  /// Releases this instance's share of the tap wiring and the platform
+  /// resources. The shared handler is uninstalled only when the last
+  /// instance that wired it disposes.
+  @override
+  Future<void> dispose() async {
+    if (_tapsWired) {
+      _tapsWired = false;
+      _tapWiringOwners--;
+      if (_tapWiringOwners == 0) {
+        channel.setMethodCallHandler(null);
       }
-      return null;
-    });
-    // Tell native the Dart handler is live so a buffered cold-start
-    // tap (Android holds the launcher intent until now) is flushed.
-    // Implementations without buffering just ignore the call.
-    channel.invokeMethod<void>('tapsReady').catchError((Object _) {});
+    }
+    await super.dispose();
   }
 
   static List<Map<String, Object?>> _normalizeList(List<Object?>? raw) {

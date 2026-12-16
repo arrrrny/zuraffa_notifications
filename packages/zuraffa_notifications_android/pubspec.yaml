@@ -22,6 +22,7 @@ dependencies:
   flutter:
     sdk: flutter
   zuraffa_core: ^8.0.0-dev.37
+  zuraffa_notifications: ^8.0.0-dev.37
   zuraffa_notifications_platform_interface: ^8.0.0-dev.37
 
 dev_dependencies:
@@ -31,5 +32,5 @@ dev_dependencies:
 
 # Fleet-wide xml policy: pin the override to the latest xml so graphs that
 # still transitively pull the abandoned minio (xml 6.x) resolve cleanly.
-dependency_overrides:
-  xml: 7.1.0
+
+resolution: workspace

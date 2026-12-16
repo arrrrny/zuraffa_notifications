@@ -68,7 +68,7 @@ Directory buildFleetFixture(Directory tmp) {
     'zuraffa_notifications_platform_interface',
     'zuraffa_notifications_macos',
   ]) {
-    final dir = Directory('${repoFixture.path}/$name');
+    final dir = Directory('${repoFixture.path}/packages/$name');
     dir.createSync(recursive: true);
     File('${dir.path}/pubspec.yaml').writeAsStringSync('name: $name\n');
   }
@@ -260,11 +260,11 @@ void main() {
     expect(overridePath(merged, 'zuraffa_notifications'), '..');
     expect(
       overridePath(merged, 'zuraffa_notifications_platform_interface'),
-      '../zuraffa_notifications_platform_interface',
+      '../packages/zuraffa_notifications_platform_interface',
     );
     expect(
       overridePath(merged, 'zuraffa_notifications_macos'),
-      '../zuraffa_notifications_macos',
+      '../packages/zuraffa_notifications_macos',
     );
   });
 
@@ -358,8 +358,10 @@ flutter:
       expect(overridePath(pubspec, 'absent'), isNull);
     });
 
-    test('a key on the section\'s last line does not read past the section', () {
-      const pubspec = '''
+    test(
+      'a key on the section\'s last line does not read past the section',
+      () {
+        const pubspec = '''
 name: fixture
 dependency_overrides:
   xml: 7.1.0
@@ -367,13 +369,15 @@ dependency_overrides:
 flutter:
   uses-material-design: true
 ''';
-      expect(
-        () => overridePath(pubspec, 'zuraffa_permissions'),
-        returnsNormally,
-        reason: 'the section-final key has no following line inside the section',
-      );
-      expect(overridePath(pubspec, 'zuraffa_permissions'), isNull);
-    });
+        expect(
+          () => overridePath(pubspec, 'zuraffa_permissions'),
+          returnsNormally,
+          reason:
+              'the section-final key has no following line inside the section',
+        );
+        expect(overridePath(pubspec, 'zuraffa_permissions'), isNull);
+      },
+    );
 
     test('a pubspec with no dependency_overrides section reads as nothing', () {
       expect(overrideKeys('name: fixture\n'), isEmpty);
