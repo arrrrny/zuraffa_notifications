@@ -1,9 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:zuraffa_core/testing.dart';
 import 'package:zuraffa_core/zuraffa_core.dart';
-import 'package:zuraffa_notifications/zuraffa_notifications.dart';
 
 import '../method_channel_notification_adapter.dart';
+import '../notification_tap_router.dart';
+import '../platform_notification_ports.dart';
 
 /// The reusable [ZfaPlatformConformanceSubject] for an OS implementation of
 /// zuraffa_notifications.
@@ -29,7 +30,7 @@ class NotificationPlatformConformanceSubject
     required void Function() register,
     ZfaModule? module,
   }) : _register = register,
-       _module = module ?? NotificationsModule();
+       _module = module ?? NotificationPlatformLifecycleModule();
 
   @override
   final String name;
@@ -70,4 +71,29 @@ class NotificationPlatformConformanceSubject
 
   @override
   int get liveResourceCount => NotificationTapRouter.liveCount;
+}
+
+/// The module an OS package's conformance run tears down.
+///
+/// In the endorsed federated layout the app-facing `NotificationsModule`
+/// lives ABOVE the platform interface (the app-facing package depends on the
+/// OS packages), so an OS package cannot import it without a dependency
+/// cycle. This module pins the same resource contract the OS package owns:
+/// [start] binds the registered platform port and the shared tap router,
+/// [stop] releases the router exactly like `NotificationsModule.stop()` does.
+final class NotificationPlatformLifecycleModule extends ZfaModule {
+  @override
+  String get id => 'zuraffa_notifications_platform_lifecycle';
+
+  @override
+  Future<Result<void, AppFailure>> start(ZfaContext context) async {
+    platformNotificationPorts.port;
+    notificationTapRouter;
+    return const Ok<void, AppFailure>(null);
+  }
+
+  @override
+  Future<void> stop() async {
+    await notificationTapRouters.resetForTesting();
+  }
 }

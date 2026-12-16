@@ -1,7 +1,7 @@
 import 'package:zuraffa_core/zuraffa_core.dart';
-import 'package:zuraffa_notifications/zuraffa_notifications.dart';
 
 import 'notification_platform_interface.dart';
+import 'notification_port.dart';
 import 'notification_wire_codec.dart';
 
 /// Bridges the [ZuraffaNotificationsPlatform] native implementation onto

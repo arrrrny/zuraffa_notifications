@@ -1,4 +1,3 @@
-import 'package:zuraffa_notifications/zuraffa_notifications.dart';
 import 'package:zuraffa_notifications_platform_interface/zuraffa_notifications_platform_interface.dart';
 
 /// The macOS entrypoint: registers the MethodChannel implementation with

@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 
 import 'notification_platform_interface.dart';
+import 'notification_tap_router.dart';
 import 'notification_wire_codec.dart';
-import 'package:zuraffa_notifications/zuraffa_notifications.dart';
 
 /// The MethodChannel client half for notifications — the native
 /// Kotlin/Swift plugins implement the same channel name and protocol.

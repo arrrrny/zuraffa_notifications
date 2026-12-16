@@ -1,7 +1,7 @@
 import 'package:zuraffa_core/zuraffa_core.dart';
 
-import '../../domain/entities/enums/notification_importance.dart';
-import '../entities/notification_action/notification_action.dart';
+import 'notification_action.dart';
+import 'notification_importance.dart';
 
 /// A notification prepared for delivery.
 class PendingNotification {

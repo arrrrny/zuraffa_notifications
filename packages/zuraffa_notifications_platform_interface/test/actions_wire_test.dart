@@ -1,7 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zuraffa_core/zuraffa_core.dart';
-import 'package:zuraffa_notifications/zuraffa_notifications.dart';
 import 'package:zuraffa_notifications_platform_interface/zuraffa_notifications_platform_interface.dart';
 
 void main() {

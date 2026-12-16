@@ -1,13 +1,12 @@
 import 'dart:convert';
 
 import 'package:zuraffa_core/zuraffa_core.dart';
+import 'package:zuraffa_notifications_platform_interface/zuraffa_notifications_contract.dart';
 
 import '../../domain/entities/inbox_notification/inbox_notification.dart';
 import '../../domain/entities/inbox_notification/inbox_notification_read_state.dart';
-import '../../domain/permission/notification_port.dart';
 import '../engagement/notification_engagement_reporter.dart';
 import '../inbox/notification_inbox_store.dart';
-import '../v2/notification_port_v2.dart';
 
 /// The profile-tab inbox engine: accumulates every notification the
 /// user receives, tracks read/unread, keeps delete/delete-all, hands

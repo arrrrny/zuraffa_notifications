@@ -28,16 +28,12 @@
     <file>lib/src/data/permission/in_memory_notification_adapter.dart</file>
     <file>lib/src/data/repositories/data_notification_request_repository.dart</file>
     <file>lib/src/data/v2/notification_port_v2.dart</file>
-    <file>lib/src/data/v2/notification_tap_router.dart</file>
-    <file>lib/src/domain/entities/enums/notification_importance.dart</file>
     <file>lib/src/domain/entities/enums/notification_permission_outcome.dart</file>
     <file>lib/src/domain/entities/inbox_notification/inbox_notification.dart</file>
     <file>lib/src/domain/entities/inbox_notification/inbox_notification_read_state.dart</file>
-    <file>lib/src/domain/entities/notification_action/notification_action.dart</file>
     <file>lib/src/domain/entities/notification_content/notification_content.dart</file>
     <file>lib/src/domain/entities/notification_request/notification_request.dart</file>
     <file>lib/src/domain/entities/scheduled_notification/scheduled_notification.dart</file>
-    <file>lib/src/domain/permission/notification_port.dart</file>
     <file>lib/src/domain/query/entity_query.dart</file>
     <file>lib/src/domain/repositories/notification_request_repository.dart</file>
     <file>lib/src/domain/usecases/notification_request/create_notification_request_usecase.dart</file>
