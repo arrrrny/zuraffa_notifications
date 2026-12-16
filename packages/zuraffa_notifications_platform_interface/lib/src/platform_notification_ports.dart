@@ -18,7 +18,9 @@ import 'notification_port.dart';
 /// The registered platform adapter is cached (one native bridge per
 /// process), but the placeholder is stateless: the app-facing package
 /// recognises [UnregisteredNotificationPort] and substitutes a fresh
-/// in-memory adapter instead of sharing one.
+/// in-memory adapter instead of sharing one. A consumer that reads the
+/// registry directly before any platform registers gets the no-op
+/// placeholder, not a working in-memory port.
 final ZfaPlatformPortRegistry<NotificationPort> platformNotificationPorts =
     ZfaPlatformPortRegistry<NotificationPort>(UnregisteredNotificationPort.new);
 
@@ -27,9 +29,9 @@ final ZfaPlatformPortRegistry<NotificationPort> platformNotificationPorts =
 /// Every operation is a safe no-op (nothing shows, nothing errors) so the
 /// package still works as pure Dart before any OS implementation registers.
 /// The app-facing package checks for this exact type and swaps in a fresh
-/// [InMemoryNotificationAdapter] on every read, because that adapter carries
-/// mutable state (pending/delivered entries, the badge count) that must not
-/// be shared process-wide.
+/// in-memory adapter (`InMemoryNotificationAdapter`) on every read, because
+/// that adapter carries mutable state (pending/delivered entries, the badge
+/// count) that must not be shared process-wide.
 final class UnregisteredNotificationPort extends NotificationPort {
   @override
   Future<Result<void, AppFailure>> show(

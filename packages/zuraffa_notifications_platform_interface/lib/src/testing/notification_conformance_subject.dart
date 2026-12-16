@@ -80,13 +80,21 @@ class NotificationPlatformConformanceSubject
 /// OS packages), so an OS package cannot import it without a dependency
 /// cycle. This module pins the same resource contract the OS package owns:
 /// [start] binds the registered platform port and the shared tap router,
-/// [stop] releases the router exactly like `NotificationsModule.stop()` does.
+/// [stop] releases the router only when this module created it — the same
+/// refcount intent as `NotificationsModule.stop()`, read from
+/// [NotificationTapRouter.liveCount] so a process that also runs the
+/// app-facing module keeps its tap stream.
 final class NotificationPlatformLifecycleModule extends ZfaModule {
+  /// Whether [start] created the process-wide tap router (no other live
+  /// router existed at that moment), and so whether [stop] may release it.
+  bool _ownsTapRouter = false;
+
   @override
   String get id => 'zuraffa_notifications_platform_lifecycle';
 
   @override
   Future<Result<void, AppFailure>> start(ZfaContext context) async {
+    _ownsTapRouter = NotificationTapRouter.liveCount == 0;
     platformNotificationPorts.port;
     notificationTapRouter;
     return const Ok<void, AppFailure>(null);
@@ -94,6 +102,8 @@ final class NotificationPlatformLifecycleModule extends ZfaModule {
 
   @override
   Future<void> stop() async {
+    if (!_ownsTapRouter) return;
+    _ownsTapRouter = false;
     await notificationTapRouters.resetForTesting();
   }
 }

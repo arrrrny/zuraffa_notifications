@@ -43,6 +43,12 @@
     <file>lib/src/module/notifications_module.dart</file>
     <file>lib/src/notification_service.dart</file>
     <file>lib/zuraffa_notifications.dart</file>
+    <!-- the contract moved into the platform interface; the root suite still
+         exercises it, so it keeps its mutation coverage under the new paths -->
+    <file>packages/zuraffa_notifications_platform_interface/lib/src/notification_action.dart</file>
+    <file>packages/zuraffa_notifications_platform_interface/lib/src/notification_importance.dart</file>
+    <file>packages/zuraffa_notifications_platform_interface/lib/src/notification_port.dart</file>
+    <file>packages/zuraffa_notifications_platform_interface/lib/src/notification_tap_router.dart</file>
   </files>
   <commands>
     <command group="test" expected-return="0" working-directory="." timeout="900">dart test -j 2 test</command>
