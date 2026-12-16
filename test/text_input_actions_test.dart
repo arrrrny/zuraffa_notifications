@@ -1,4 +1,5 @@
 import 'package:test/test.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
 import 'package:zuraffa_notifications/zuraffa_notifications.dart';
 import 'package:zuraffa_permissions/zuraffa_permissions.dart';
 
@@ -6,6 +7,8 @@ import 'package:zuraffa_permissions/zuraffa_permissions.dart';
 /// quick-reply (placeholder-configurable), and the typed text rides the
 /// interaction back to Dart.
 void main() {
+  final context = ZfaContext.root();
+
   group('NotificationAction text-input variant', () {
     test('equality covers id, title, opensApp, textInput, placeholder', () {
       const a = NotificationAction(
@@ -88,14 +91,15 @@ void main() {
         id: 'n-1',
         title: 'Pierre needs you',
         body: 'captcha wall',
+        context: context,
         actions: const [
           NotificationAction(id: 'reply', title: 'Reply', textInput: true),
           NotificationAction(id: 'approve', title: 'Approve'),
         ],
       );
 
-      expect(shown, isTrue);
-      final delivered = await service.delivered();
+      expect(shown.isOk, isTrue);
+      final delivered = (await service.delivered(context)).valueOrNull!;
       expect(delivered, hasLength(1));
       expect(delivered.single.actions, hasLength(2));
 
@@ -121,14 +125,15 @@ void main() {
         title: 't',
         body: 'b',
         scheduledAt: 90000,
+        context: context,
         actions: const [NotificationAction(id: 'skip', title: 'Skip')],
       );
-      await service.showNow(id: 'n-3', title: 't', body: 'b');
+      await service.showNow(id: 'n-3', title: 't', body: 'b', context: context);
 
-      final pending = await service.pending();
+      final pending = (await service.pending(context)).valueOrNull!;
       expect(pending.single.actions.single.id, 'skip');
 
-      final delivered = await service.delivered();
+      final delivered = (await service.delivered(context)).valueOrNull!;
       expect(
         delivered.single.actions,
         isEmpty,

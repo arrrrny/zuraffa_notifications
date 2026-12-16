@@ -1,0 +1,183 @@
+name: test
+
+# The PR gate for the federated family: format, analyze, test, the api.txt
+# golden, the example app and native compilation. Actions are pinned to a
+# commit SHA (a tag is mutable); the trailing comment names the tag.
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
+jobs:
+  format:
+    name: format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          channel: stable
+          cache: true
+      - name: flutter pub get (workspace root)
+        run: flutter pub get
+      - name: dart format (set-exit-if-changed)
+        run: dart format --output=none --set-exit-if-changed lib test packages
+
+  api:
+    name: api.txt golden
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          channel: stable
+          cache: true
+      - name: flutter pub get (workspace root)
+        run: flutter pub get
+      - name: api_summary --check
+        run: dart run api_summary --check api.txt
+
+  member:
+    name: ${{ matrix.member }} (${{ matrix.tool }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - member: zuraffa_notifications
+            path: .
+            tool: dart
+          - member: zuraffa_notifications_platform_interface
+            path: packages/zuraffa_notifications_platform_interface
+            tool: flutter
+          - member: zuraffa_notifications_android
+            path: packages/zuraffa_notifications_android
+            tool: flutter
+          - member: zuraffa_notifications_ios
+            path: packages/zuraffa_notifications_ios
+            tool: flutter
+          - member: zuraffa_notifications_macos
+            path: packages/zuraffa_notifications_macos
+            tool: flutter
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          channel: stable
+          cache: true
+      - name: flutter pub get (workspace root)
+        run: flutter pub get
+      - name: analyze (--fatal-infos)
+        working-directory: ${{ matrix.path }}
+        run: ${{ matrix.tool }} analyze --fatal-infos
+      - name: test (concurrency capped at 2 — shared-host guard)
+        working-directory: ${{ matrix.path }}
+        run: |
+          if [ ! -d test ]; then
+            echo "no test/ directory in ${{ matrix.member }}"
+            exit 1
+          fi
+          if [ "${{ matrix.tool }}" = "dart" ]; then
+            dart test -j 2
+          else
+            flutter test --concurrency=2
+          fi
+
+  example:
+    name: example app (headless widget tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          channel: stable
+          cache: true
+      - name: resolve the example against the working tree
+        working-directory: example
+        run: |
+          cat > pubspec_overrides.yaml <<'YAML'
+          dependency_overrides:
+            zuraffa_notifications:
+              path: ..
+            zuraffa_notifications_platform_interface:
+              path: ../packages/zuraffa_notifications_platform_interface
+            zuraffa_notifications_macos:
+              path: ../packages/zuraffa_notifications_macos
+          YAML
+          flutter pub get
+      # No --fatal-infos here: the example carries a pre-existing Flutter 3.50
+      # material.dart deprecation info, unrelated to this gate.
+      - name: flutter analyze
+        working-directory: example
+        run: flutter analyze
+      - name: flutter test (headless, concurrency capped at 2)
+        working-directory: example
+        run: flutter test --concurrency=2
+
+  # Native compilation verification: the Dart lanes never compile the Kotlin /
+  # Swift side, these build the example app for each platform.
+  native-android:
+    name: example app (native Android build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          channel: stable
+          cache: true
+      - name: resolve the example against the working tree
+        working-directory: example
+        run: |
+          cat > pubspec_overrides.yaml <<'YAML'
+          dependency_overrides:
+            zuraffa_notifications:
+              path: ..
+            zuraffa_notifications_platform_interface:
+              path: ../packages/zuraffa_notifications_platform_interface
+            zuraffa_notifications_macos:
+              path: ../packages/zuraffa_notifications_macos
+          YAML
+          flutter pub get
+      - name: flutter build apk (debug)
+        working-directory: example
+        run: flutter build apk --debug
+
+  native-apple:
+    name: example app (native iOS + macOS builds)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          channel: stable
+          cache: true
+      - name: resolve the example against the working tree
+        working-directory: example
+        run: |
+          cat > pubspec_overrides.yaml <<'YAML'
+          dependency_overrides:
+            zuraffa_notifications:
+              path: ..
+            zuraffa_notifications_platform_interface:
+              path: ../packages/zuraffa_notifications_platform_interface
+            zuraffa_notifications_macos:
+              path: ../packages/zuraffa_notifications_macos
+          YAML
+          flutter pub get
+      # Simulator target: compiles the iOS plugin Swift sources without a
+      # signing identity.
+      - name: flutter build ios (simulator, debug)
+        working-directory: example
+        run: flutter build ios --simulator --debug
+      - name: flutter build macos (debug)
+        working-directory: example
+        run: flutter build macos --debug

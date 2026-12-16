@@ -9,22 +9,20 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  zuraffa_core: ^8.0.0-dev.37
   zuraffa_notifications: ^8.0.0-dev.37
-  zuraffa_permissions:
-    hosted: https://pub.zuzu.dev
-    version: ^8.0.0-dev.33
+  zuraffa_permissions: ^8.0.0-dev.33
   zuraffa_notifications_platform_interface: ^8.0.0-dev.37
   zuraffa_notifications_macos: ^8.0.0-dev.37
-  zuraffa_permissions_macos:
-    hosted: https://pub.zuzu.dev
-    version: ^8.0.0-dev.33
+  zuraffa_permissions_macos: ^8.0.0-dev.33
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
 
-dependency_overrides:
-  xml: 7.1.0
 flutter:
   uses-material-design: true
+
+dependency_overrides:
+  xml: 7.1.0

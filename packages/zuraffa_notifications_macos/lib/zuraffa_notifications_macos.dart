@@ -7,10 +7,13 @@ import 'package:zuraffa_notifications_platform_interface/zuraffa_notifications_p
 /// any app depending on this package gets OS notifications by default.
 class ZuraffaNotificationsMacOS {
   static void registerWith() {
-    ZuraffaNotificationsPlatform.instance = MethodChannelZuraffaNotifications();
-    setPlatformNotificationPortFactory(() => MethodChannelNotificationAdapter());
-    // listenForTaps is NOT called here — it requires the Flutter binding
-    // to be initialized first. Call it from main() after
-    // WidgetsFlutterBinding.ensureInitialized().
+    final platform = MethodChannelZuraffaNotifications();
+    ZuraffaNotificationsPlatform.instance = platform;
+    platformNotificationPorts.register(
+      MethodChannelNotificationAdapter(platform: platform),
+    );
+    // listenForTaps is NOT called here: it needs the Flutter binding, so the
+    // app calls ZuraffaNotificationsPlatform.instance.listenForTaps() from
+    // main() after WidgetsFlutterBinding.ensureInitialized().
   }
 }

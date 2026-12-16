@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zuraffa_core/zuraffa_core.dart';
@@ -98,10 +96,12 @@ void main() {
     'listenForTaps surfaces the typed text from a text-input action',
     () async {
       final taps = <NotificationInteraction>[];
-      final sub = MethodChannelZuraffaNotifications.taps.listen(taps.add);
+      final platform = MethodChannelZuraffaNotifications();
+      final sub = platform.taps.listen(taps.add);
       addTearDown(sub.cancel);
+      addTearDown(notificationTapRouters.resetForTesting);
 
-      MethodChannelZuraffaNotifications.listenForTaps();
+      await platform.listenForTaps();
 
       final data = const StandardMethodCodec().encodeMethodCall(
         const MethodCall('onNotificationTap', {
@@ -129,10 +129,12 @@ void main() {
 
   test('plain body taps keep text null', () async {
     final taps = <NotificationInteraction>[];
-    final sub = MethodChannelZuraffaNotifications.taps.listen(taps.add);
+    final platform = MethodChannelZuraffaNotifications();
+    final sub = platform.taps.listen(taps.add);
     addTearDown(sub.cancel);
+    addTearDown(notificationTapRouters.resetForTesting);
 
-    MethodChannelZuraffaNotifications.listenForTaps();
+    await platform.listenForTaps();
 
     final data = const StandardMethodCodec().encodeMethodCall(
       const MethodCall('onNotificationTap', {

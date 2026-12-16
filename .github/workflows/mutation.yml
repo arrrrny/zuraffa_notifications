@@ -1,0 +1,38 @@
+name: mutation
+
+# The 100% mutation gate is too expensive for every PR: it sweeps a file at a
+# time and reruns the suite per mutant. It runs post-merge and on demand,
+# sharded, and grades each shard's report with `zuraffa_mutation_gate`.
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [master, main]
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  mutation:
+    name: mutation gate (shard ${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['1/4', '2/4', '3/4', '4/4']
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          channel: stable
+          cache: true
+      - name: flutter pub get (workspace root)
+        run: flutter pub get
+      - name: sweep + grade shard ${{ matrix.shard }}
+        run: ./scripts/mutation_gate.sh --shard ${{ matrix.shard }}

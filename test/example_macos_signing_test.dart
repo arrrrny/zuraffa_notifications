@@ -77,7 +77,8 @@ void main() {
     expect(
       embedIndex,
       isNot(-1),
-      reason: 'Runner macos_assemble.sh phase (3399D490228B24CF009A79C7) '
+      reason:
+          'Runner macos_assemble.sh phase (3399D490228B24CF009A79C7) '
           'missing from the Runner target buildPhases',
     );
     for (final phase in resignPhases) {

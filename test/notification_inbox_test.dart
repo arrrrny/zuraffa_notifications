@@ -695,6 +695,7 @@ void main() {
         title: 'Hi',
         body: 'You in?',
         deeplink: 'app://home',
+        context: context,
       );
 
       final list = await inbox.list();
@@ -723,12 +724,13 @@ void main() {
         scheduledAt: DateTime.now()
             .add(const Duration(days: 7))
             .millisecondsSinceEpoch,
+        context: context,
       );
 
-      expect(scheduled, isTrue);
+      expect(scheduled.isOk, isTrue);
       expect(await inbox.list(), isEmpty, reason: 'not delivered yet');
       expect(port.badgeCount, 0, reason: 'the badge never leads delivery');
-      expect((await service.pending()), hasLength(1));
+      expect((await service.pending(context)).valueOrNull, hasLength(1));
     });
 
     test('handleTap routes through the inbox', () async {
@@ -744,6 +746,7 @@ void main() {
         title: 't',
         body: 'b',
         deeplink: 'app://x',
+        context: context,
       );
 
       final deeplink = await service.handleTap(

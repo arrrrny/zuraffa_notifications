@@ -22,7 +22,7 @@ import 'package:test/test.dart';
 
 final String repoRoot = Directory.current.path;
 final File macosPlugin = File(
-  '$repoRoot/zuraffa_notifications_macos/macos/'
+  '$repoRoot/packages/zuraffa_notifications_macos/macos/'
   'zuraffa_notifications_macos/Sources/zuraffa_notifications_macos/'
   'SwiftZuraffaNotificationsPlugin.swift',
 );

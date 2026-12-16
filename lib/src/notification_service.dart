@@ -39,38 +39,34 @@ class NotificationService {
   /// inbox bookkeeping).
   final NotificationInboxService? inbox;
 
-  /// The ambient context forwarded to the port and the permission
-  /// service; inject one to share a trace/deadline with the caller.
-  final ZfaContext context;
-
   NotificationService({
     NotificationPort? port,
     PermissionService? permissions,
-    NotificationInboxService? inbox,
-    ZfaContext? context,
+    this.inbox,
   }) : port = port ?? defaultNotificationPort(),
-       permissions = permissions ?? PermissionService(),
-       inbox = inbox,
-       context = context ?? ZfaContext.root();
+       permissions = permissions ?? PermissionService();
 
   /// Requests the notification permission if undetermined; returns
-  /// whether notifications may be shown. Permanently-denied returns
-  /// false — the caller decides whether to route to settings.
-  Future<bool> ensurePermission() async {
+  /// whether notifications may be shown. Permanently-denied answers
+  /// `Ok(false)` — the caller decides whether to route to settings.
+  Future<Result<bool, AppFailure>> ensurePermission(ZfaContext context) async {
     // PermissionService.request resolves to a PermissionRequestResult
     // (scope + status + requestedAt); the gate reads its `.status`.
     final result = await permissions.request('notifications', context);
-    final status = result.valueOrNull?.status;
-    return status == PermissionStatus.granted ||
-        status == PermissionStatus.limited;
+    return result.map((request) {
+      final status = request.status;
+      return status == PermissionStatus.granted ||
+          status == PermissionStatus.limited;
+    });
   }
 
   /// Shows a notification immediately (permission-gated); ingests it
   /// into the inbox when one is attached.
-  Future<bool> showNow({
+  Future<Result<void, AppFailure>> showNow({
     required String id,
     required String title,
     required String body,
+    required ZfaContext context,
     String? subtitle,
     String? category,
     String? deeplink,
@@ -78,7 +74,16 @@ class NotificationService {
     NotificationImportance importance = NotificationImportance.default_,
     List<NotificationAction> actions = const [],
   }) async {
-    if (!await ensurePermission()) return false;
+    final permitted = await ensurePermission(context);
+    if (permitted.isErr) return Result.err(permitted.errorOrNull!);
+    if (permitted.valueOrNull != true) {
+      return Result.err(
+        AppFailure.policyDenied(
+          message: 'The notifications permission is not granted.',
+          code: 'notifications_permission_denied',
+        ),
+      );
+    }
     final notification = PendingNotification(
       id: id,
       title: title,
@@ -91,9 +96,9 @@ class NotificationService {
       actions: actions,
     );
     final shown = await port.show(notification, context);
-    if (shown.isErr) return false;
+    if (shown.isErr) return shown;
     await inbox?.ingest(notification);
-    return true;
+    return const Ok<void, AppFailure>(null);
   }
 
   /// Schedules a notification at [scheduledAt] (epoch ms;
@@ -101,11 +106,12 @@ class NotificationService {
   /// the inbox at schedule time — the inbox (and the badge) track
   /// deliveries, so an entry appears when the notification actually
   /// reaches the user (e.g. via the tap path), not weeks early.
-  Future<bool> showScheduled({
+  Future<Result<void, AppFailure>> showScheduled({
     required String id,
     required String title,
     required String body,
     required int scheduledAt,
+    required ZfaContext context,
     String? subtitle,
     String? category,
     String? deeplink,
@@ -113,7 +119,16 @@ class NotificationService {
     NotificationImportance importance = NotificationImportance.default_,
     List<NotificationAction> actions = const [],
   }) async {
-    if (!await ensurePermission()) return false;
+    final permitted = await ensurePermission(context);
+    if (permitted.isErr) return Result.err(permitted.errorOrNull!);
+    if (permitted.valueOrNull != true) {
+      return Result.err(
+        AppFailure.policyDenied(
+          message: 'The notifications permission is not granted.',
+          code: 'notifications_permission_denied',
+        ),
+      );
+    }
     final notification = PendingNotification(
       id: id,
       title: title,
@@ -126,59 +141,27 @@ class NotificationService {
       scheduledAt: scheduledAt,
       actions: actions,
     );
-    final shown = await port.show(notification, context);
-    return shown.isOk;
+    return port.show(notification, context);
   }
 
-  /// The last [AppFailure] hidden by a legacy convenience wrapper
-  /// ([cancel], [pending], [delivered]) — null until one fails. The
-  /// `…Result` variants surface it directly.
-  AppFailure? lastPortFailure;
-
-  /// Cancels a pending notification; returns whether one was removed.
-  ///
-  /// Legacy shape: a port failure is recorded in [lastPortFailure] and
-  /// reads as "not cancelled". Prefer [cancelResult] when the failure
-  /// matters.
-  Future<bool> cancel(String id) async =>
-      _report(await cancelResult(id), false);
-
-  /// [cancel] with the port's [Result] intact.
-  Future<Result<bool, AppFailure>> cancelResult(String id) =>
+  /// Cancels a pending notification; the result says whether one was
+  /// removed.
+  Future<Result<bool, AppFailure>> cancel(String id, ZfaContext context) =>
       port.cancel(id, context);
 
   /// Cancels every pending notification.
-  Future<void> cancelAll() async {
-    await port.cancelAll(context);
-  }
+  Future<Result<void, AppFailure>> cancelAll(ZfaContext context) =>
+      port.cancelAll(context);
 
   /// Currently pending notifications (immediate + scheduled).
-  ///
-  /// Legacy shape: a port failure is recorded in [lastPortFailure] and
-  /// reads as empty. Prefer [pendingResult] when the failure matters.
-  Future<List<PendingNotification>> pending() async =>
-      _report(await pendingResult(), const []);
-
-  /// [pending] with the port's [Result] intact.
-  Future<Result<List<PendingNotification>, AppFailure>> pendingResult() =>
-      port.pending(context);
+  Future<Result<List<PendingNotification>, AppFailure>> pending(
+    ZfaContext context,
+  ) => port.pending(context);
 
   /// Delivered so far (introspection/test surface).
-  ///
-  /// Legacy shape: a port failure is recorded in [lastPortFailure] and
-  /// reads as empty. Prefer [deliveredResult] when the failure matters.
-  Future<List<PendingNotification>> delivered() async =>
-      _report(await deliveredResult(), const []);
-
-  /// [delivered] with the port's [Result] intact.
-  Future<Result<List<PendingNotification>, AppFailure>> deliveredResult() =>
-      port.delivered(context);
-
-  T _report<T>(Result<T, AppFailure> result, T fallback) {
-    final failure = result.errorOrNull;
-    if (failure != null) lastPortFailure = failure;
-    return result.valueOrNull ?? fallback;
-  }
+  Future<Result<List<PendingNotification>, AppFailure>> delivered(
+    ZfaContext context,
+  ) => port.delivered(context);
 
   /// Click-to-navigate: routes a user tap through the inbox (mark read,
   /// resync the badge, report engagement) and returns the deeplink the
@@ -188,26 +171,25 @@ class NotificationService {
       inbox?.handleTap(interaction);
 }
 
-/// Optional factory installed by a federated platform package so apps get
-/// real OS notifications without wiring the adapter by hand.
+/// The process-wide platform port slot for the real OS adapter.
 ///
-/// `zuraffa_notifications_macos` / `_ios` / `_android` call
-/// [setPlatformNotificationPortFactory] from their `registerWith()` (which
-/// Flutter runs when the app starts). Until one does, the package stays
-/// pure Dart and defaults to [InMemoryNotificationAdapter] — so it tests
-/// without a platform and consumers can still inject a custom
-/// [NotificationPort].
-NotificationPort? Function()? _platformPortFactory;
-
-/// Called by a platform package at registration time to supply the real
-/// [NotificationPort] (bridged onto its native
-/// [ZuraffaNotificationsPlatform]).
-void setPlatformNotificationPortFactory(NotificationPort Function() factory) {
-  _platformPortFactory = factory;
-}
+/// A federated platform package registers its adapter here from
+/// `registerWith()` (Flutter runs it at app start):
+///
+/// ```dart
+/// platformNotificationPorts.register(MethodChannelNotificationAdapter());
+/// ```
+///
+/// Until one does, the package stays pure Dart and defaults to
+/// [InMemoryNotificationAdapter] — so it tests without a platform and
+/// consumers can still inject a custom [NotificationPort]. A
+/// [ZfaPlatformPortRegistry] (rather than a mutable factory variable) makes
+/// the state resettable: `resetForTesting()` disposes the registered port and
+/// the next read starts clean.
+final ZfaPlatformPortRegistry<NotificationPort> platformNotificationPorts =
+    ZfaPlatformPortRegistry<NotificationPort>(InMemoryNotificationAdapter.new);
 
 /// The default [NotificationPort] when the caller injects none: the
 /// platform package's real adapter if one registered, otherwise the
 /// in-memory default.
-NotificationPort defaultNotificationPort() =>
-    _platformPortFactory?.call() ?? InMemoryNotificationAdapter();
+NotificationPort defaultNotificationPort() => platformNotificationPorts.port;

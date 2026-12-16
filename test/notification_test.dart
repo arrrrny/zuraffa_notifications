@@ -8,6 +8,14 @@ import 'package:zuraffa_permissions/zuraffa_permissions.dart';
 void main() {
   final context = ZfaContext.root();
 
+  // The default port and tap router are process-wide registry slots; each
+  // test starts from a fresh one instead of inheriting the previous test's
+  // pending/delivered state.
+  setUp(() async {
+    await platformNotificationPorts.resetForTesting();
+    await notificationTapRouters.resetForTesting();
+  });
+
   group('NotificationPort — in-memory adapter', () {
     test('immediate notifications deliver straight away', () async {
       final port = InMemoryNotificationAdapter();
@@ -145,10 +153,14 @@ void main() {
         id: 'welcome',
         title: 'Hello',
         body: 'Thanks for signing up',
+        context: context,
       );
 
-      expect(shown, isTrue);
-      expect((await service.delivered()).first.title, 'Hello');
+      expect(shown.isOk, isTrue);
+      expect(
+        (await service.delivered(context)).valueOrNull!.first.title,
+        'Hello',
+      );
     });
 
     test('denied permission blocks delivery without throwing', () async {
@@ -158,10 +170,15 @@ void main() {
         permissions: PermissionService(port: adapter),
       );
 
-      final shown = await service.showNow(id: 'nope', title: 't', body: 'b');
+      final shown = await service.showNow(
+        id: 'nope',
+        title: 't',
+        body: 'b',
+        context: context,
+      );
 
-      expect(shown, isFalse);
-      expect(await service.delivered(), isEmpty);
+      expect(shown.errorOrNull, isA<AppFailure>());
+      expect((await service.delivered(context)).valueOrNull, isEmpty);
     });
 
     test(
@@ -174,11 +191,16 @@ void main() {
         );
 
         expect(
-          await service.showNow(id: 'x', title: 't', body: 'b'),
-          isFalse,
+          (await service.showNow(
+            id: 'x',
+            title: 't',
+            body: 'b',
+            context: context,
+          )).isErr,
+          isTrue,
           reason: 'permanently denied must not deliver',
         );
-        expect(await service.delivered(), isEmpty);
+        expect((await service.delivered(context)).valueOrNull, isEmpty);
       },
     );
 
@@ -194,11 +216,15 @@ void main() {
         title: 'Reminder',
         body: 'Stand up',
         scheduledAt: 9000,
+        context: context,
       );
 
-      expect(scheduled, isTrue);
-      expect(await service.pending(), hasLength(1));
-      expect((await service.pending()).first.scheduledAt, 9000);
+      expect(scheduled.isOk, isTrue);
+      expect((await service.pending(context)).valueOrNull, hasLength(1));
+      expect(
+        (await service.pending(context)).valueOrNull!.first.scheduledAt,
+        9000,
+      );
     });
 
     test('cancel surfaces through the service', () async {
@@ -213,9 +239,10 @@ void main() {
         title: 't',
         body: 'b',
         scheduledAt: 9000,
+        context: context,
       );
-      expect(await service.cancel('gone'), isTrue);
-      expect(await service.pending(), isEmpty);
+      expect((await service.cancel('gone', context)).valueOrNull, isTrue);
+      expect((await service.pending(context)).valueOrNull, isEmpty);
     });
   });
 
@@ -239,10 +266,18 @@ void main() {
       expect((await module.start(context)).isOk, isTrue);
       expect(module.isStarted, isTrue);
       expect(
-        await module.service.showNow(id: 'di', title: 't', body: 'b'),
+        (await module.service.showNow(
+          id: 'di',
+          title: 't',
+          body: 'b',
+          context: module.context,
+        )).isOk,
         isTrue,
       );
-      expect(await module.service.delivered(), hasLength(1));
+      expect(
+        (await module.service.delivered(module.context)).valueOrNull,
+        hasLength(1),
+      );
 
       await module.stop();
       await module.stop();
@@ -297,25 +332,20 @@ void main() {
   });
 
   group('NotificationService — port failures', () {
-    test('legacy wrappers report the failure instead of hiding it', () async {
+    test('the port Result is surfaced instead of being swallowed', () async {
       final failure = AppFailure.unexpected(message: 'channel down');
       final service = NotificationService(port: _FailingPort(failure));
 
-      expect(await service.pending(), isEmpty);
-      expect(service.lastPortFailure, failure);
-
-      expect(await service.delivered(), isEmpty);
-      expect(await service.cancel('x'), isFalse);
-
-      expect((await service.pendingResult()).isErr, isTrue);
-      expect((await service.deliveredResult()).errorOrNull, failure);
-      expect((await service.cancelResult('x')).errorOrNull, failure);
+      expect((await service.pending(context)).errorOrNull, failure);
+      expect((await service.delivered(context)).errorOrNull, failure);
+      expect((await service.cancel('x', context)).errorOrNull, failure);
+      expect((await service.cancelAll(context)).isOk, isTrue);
     });
   });
 }
 
 /// A port whose read/cancel calls fail, for the service's error surface.
-class _FailingPort implements NotificationPort {
+class _FailingPort extends NotificationPort {
   final AppFailure failure;
 
   _FailingPort(this.failure);

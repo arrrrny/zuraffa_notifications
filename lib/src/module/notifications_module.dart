@@ -4,6 +4,7 @@ import 'package:zuraffa_permissions/zuraffa_permissions.dart';
 import '../domain/entities/inbox_notification/inbox_notification.dart';
 import '../domain/entities/notification_request/notification_request.dart';
 import '../domain/entities/scheduled_notification/scheduled_notification.dart';
+import '../data/v2/notification_tap_router.dart';
 import '../notification_service.dart';
 
 /// The `zuraffa_notifications` composition module (3-phase [ZfaModule]).
@@ -83,7 +84,6 @@ class NotificationsModule extends ZfaModule {
       port: port,
       permissions: permissions,
       inbox: _inbox,
-      context: context,
     );
     _started = true;
     return const Ok<void, AppFailure>(null);
@@ -94,9 +94,10 @@ class NotificationsModule extends ZfaModule {
   /// The constructor dependencies are configuration, not state: they are
   /// kept so a later [start] re-wires with the same inputs. A
   /// module-created inbox is state and is released with the stack; an
-  /// injected one is configuration and survives. The typed getters
-  /// rebuild lazily after [stop] — [isStarted] says whether [start] has
-  /// run.
+  /// injected one is configuration and survives. The tap stream is a live
+  /// resource owned by this module, so [stop] closes it (a later start reads
+  /// a fresh router). The typed getters rebuild lazily after [stop] —
+  /// [isStarted] says whether [start] has run.
   @override
   Future<void> stop() async {
     _service = null;
@@ -105,6 +106,7 @@ class NotificationsModule extends ZfaModule {
       _ownsInbox = false;
     }
     _started = false;
+    await notificationTapRouters.resetForTesting();
   }
 
   /// Whether [start] completed.
@@ -139,6 +141,5 @@ class NotificationsModule extends ZfaModule {
     port: port,
     permissions: permissions,
     inbox: inbox,
-    context: context,
   );
 }
