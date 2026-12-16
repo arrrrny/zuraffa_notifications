@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
+// Flutter 3.50 deprecates material.dart in favour of material_ui; the example
+// keeps the stable Material API until that migration lands.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:zuraffa_core/zuraffa_core.dart';
 import 'package:zuraffa_notifications/zuraffa_notifications.dart';
