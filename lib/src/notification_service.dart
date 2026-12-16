@@ -23,8 +23,10 @@ export 'data/inbox/notification_inbox_store.dart';
 ///   inbox: NotificationInboxService(),
 /// );
 /// final context = ZfaContext.root();
-/// if (await notifications.ensurePermission(context)) {
-///   await notifications.showNow(id: 'welcome', title: 'Hi', body: 'You in?');
+/// if ((await notifications.ensurePermission(context)).valueOrNull ?? false) {
+///   await notifications.showNow(
+///     id: 'welcome', title: 'Hi', body: 'You in?', context: context,
+///   );
 /// }
 /// ```
 class NotificationService {
@@ -186,10 +188,27 @@ class NotificationService {
 /// [ZfaPlatformPortRegistry] (rather than a mutable factory variable) makes
 /// the state resettable: `resetForTesting()` disposes the registered port and
 /// the next read starts clean.
+///
+/// The registered platform adapter is cached (one native bridge per
+/// process), but the in-memory fallback is NOT: it carries mutable state
+/// (pending/delivered entries, the badge count), so every service that falls
+/// back gets its own instance instead of sharing one process-wide.
 final ZfaPlatformPortRegistry<NotificationPort> platformNotificationPorts =
-    ZfaPlatformPortRegistry<NotificationPort>(InMemoryNotificationAdapter.new);
+    ZfaPlatformPortRegistry<NotificationPort>(
+      _UnregisteredNotificationPort.new,
+    );
+
+/// The registry's placeholder for "no platform adapter registered": a
+/// marker with no state of its own, swapped for a fresh
+/// [InMemoryNotificationAdapter] on every read.
+final class _UnregisteredNotificationPort extends InMemoryNotificationAdapter {}
 
 /// The default [NotificationPort] when the caller injects none: the
-/// platform package's real adapter if one registered, otherwise the
+/// platform package's real adapter if one registered, otherwise a fresh
 /// in-memory default.
-NotificationPort defaultNotificationPort() => platformNotificationPorts.port;
+NotificationPort defaultNotificationPort() {
+  final port = platformNotificationPorts.port;
+  return port is _UnregisteredNotificationPort
+      ? InMemoryNotificationAdapter()
+      : port;
+}

@@ -67,6 +67,11 @@ class MethodChannelZuraffaNotifications extends ZuraffaNotificationsPlatform {
 
   bool _tapsWired = false;
 
+  /// How many live instances have the shared channel's tap handler wired.
+  /// The channel and its handler are static, so the handler is uninstalled
+  /// only when the last owner releases it.
+  static int _tapWiringOwners = 0;
+
   /// Wires the channel's native→Dart tap events onto [taps] and tells
   /// native the Dart handler is live so a buffered cold-start tap
   /// (Android holds the launcher intent until now) is flushed.
@@ -78,8 +83,10 @@ class MethodChannelZuraffaNotifications extends ZuraffaNotificationsPlatform {
   @override
   Future<void> listenForTaps() async {
     channel.setMethodCallHandler(_handleMethodCall);
-    if (_tapsWired) return;
-    _tapsWired = true;
+    if (!_tapsWired) {
+      _tapsWired = true;
+      _tapWiringOwners++;
+    }
     try {
       await channel.invokeMethod<void>('tapsReady');
     } on MissingPluginException {
@@ -102,11 +109,18 @@ class MethodChannelZuraffaNotifications extends ZuraffaNotificationsPlatform {
     return null;
   }
 
-  /// Uninstalls the tap handler and releases the platform resources.
+  /// Releases this instance's share of the tap wiring and the platform
+  /// resources. The shared handler is uninstalled only when the last
+  /// instance that wired it disposes.
   @override
   Future<void> dispose() async {
-    channel.setMethodCallHandler(null);
-    _tapsWired = false;
+    if (_tapsWired) {
+      _tapsWired = false;
+      _tapWiringOwners--;
+      if (_tapWiringOwners == 0) {
+        channel.setMethodCallHandler(null);
+      }
+    }
     await super.dispose();
   }
 

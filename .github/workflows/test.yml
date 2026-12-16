@@ -6,10 +6,12 @@ name: test
 permissions:
   contents: read
 
+# Parked on workflow_dispatch: this repo is private and GitHub Actions is
+# billing-blocked on our private repos, so an active trigger only adds a
+# permanently-red check to every PR. Run the same gate locally with
+# ./scripts/local_ci.sh.
 on:
-  push:
-    branches: [master, main]
-  pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -42,7 +44,7 @@ jobs:
       - name: flutter pub get (workspace root)
         run: flutter pub get
       - name: api_summary --check
-        run: dart run api_summary --check api.txt
+        run: dart run api_summary --check
 
   member:
     name: ${{ matrix.member }} (${{ matrix.tool }})
@@ -108,6 +110,10 @@ jobs:
               path: ..
             zuraffa_notifications_platform_interface:
               path: ../packages/zuraffa_notifications_platform_interface
+            zuraffa_notifications_android:
+              path: ../packages/zuraffa_notifications_android
+            zuraffa_notifications_ios:
+              path: ../packages/zuraffa_notifications_ios
             zuraffa_notifications_macos:
               path: ../packages/zuraffa_notifications_macos
           YAML
@@ -142,6 +148,10 @@ jobs:
               path: ..
             zuraffa_notifications_platform_interface:
               path: ../packages/zuraffa_notifications_platform_interface
+            zuraffa_notifications_android:
+              path: ../packages/zuraffa_notifications_android
+            zuraffa_notifications_ios:
+              path: ../packages/zuraffa_notifications_ios
             zuraffa_notifications_macos:
               path: ../packages/zuraffa_notifications_macos
           YAML
@@ -169,6 +179,10 @@ jobs:
               path: ..
             zuraffa_notifications_platform_interface:
               path: ../packages/zuraffa_notifications_platform_interface
+            zuraffa_notifications_android:
+              path: ../packages/zuraffa_notifications_android
+            zuraffa_notifications_ios:
+              path: ../packages/zuraffa_notifications_ios
             zuraffa_notifications_macos:
               path: ../packages/zuraffa_notifications_macos
           YAML

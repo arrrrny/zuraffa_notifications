@@ -43,6 +43,11 @@ class NotificationsModule extends ZfaModule {
   NotificationService? _service;
   bool _started = false;
 
+  /// Started instances, process-wide: the tap router is a shared resource,
+  /// so [stop] releases it only when the last started module stops.
+  static final Set<NotificationsModule> _startedModules =
+      <NotificationsModule>{};
+
   @override
   String get id => 'zuraffa_notifications';
 
@@ -86,6 +91,7 @@ class NotificationsModule extends ZfaModule {
       inbox: _inbox,
     );
     _started = true;
+    _startedModules.add(this);
     return const Ok<void, AppFailure>(null);
   }
 
@@ -106,7 +112,10 @@ class NotificationsModule extends ZfaModule {
       _ownsInbox = false;
     }
     _started = false;
-    await notificationTapRouters.resetForTesting();
+    _startedModules.remove(this);
+    if (_startedModules.isEmpty) {
+      await notificationTapRouters.resetForTesting();
+    }
   }
 
   /// Whether [start] completed.

@@ -29,7 +29,6 @@
     <file>lib/src/data/repositories/data_notification_request_repository.dart</file>
     <file>lib/src/data/v2/notification_port_v2.dart</file>
     <file>lib/src/data/v2/notification_tap_router.dart</file>
-    <file>lib/src/domain/entities/enums/index.dart</file>
     <file>lib/src/domain/entities/enums/notification_importance.dart</file>
     <file>lib/src/domain/entities/enums/notification_permission_outcome.dart</file>
     <file>lib/src/domain/entities/inbox_notification/inbox_notification.dart</file>

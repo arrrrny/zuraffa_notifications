@@ -8,11 +8,10 @@ import 'package:zuraffa_permissions/zuraffa_permissions.dart';
 void main() {
   final context = ZfaContext.root();
 
-  // The default port and tap router are process-wide registry slots; each
-  // test starts from a fresh one instead of inheriting the previous test's
-  // pending/delivered state.
+  // The tap router is a process-wide registry slot; each test starts from a
+  // fresh one instead of inheriting the previous test's live stream. (The
+  // default port needs no reset: the in-memory fallback is per read.)
   setUp(() async {
-    await platformNotificationPorts.resetForTesting();
     await notificationTapRouters.resetForTesting();
   });
 

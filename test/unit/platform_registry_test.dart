@@ -18,14 +18,14 @@ void main() {
   });
 
   group('platformNotificationPorts', () {
-    test('defaults to the in-memory adapter and caches one port', () {
+    test('defaults to a fresh in-memory adapter per read', () {
       final first = defaultNotificationPort();
 
       expect(first, isA<InMemoryNotificationAdapter>());
       expect(
         identical(defaultNotificationPort(), first),
-        isTrue,
-        reason: 'the registry creates the port once, not per read',
+        isFalse,
+        reason: 'the stateful in-memory fallback is never shared',
       );
     });
 
@@ -101,6 +101,26 @@ void main() {
       expect(second.isClosed, isFalse);
       await module.stop();
     });
+
+    test(
+      'stopping one module keeps another started module\'s stream live',
+      () async {
+        final first = NotificationsModule();
+        final second = NotificationsModule();
+        await first.start(ZfaContext.root());
+        await second.start(ZfaContext.root());
+        final shared = notificationTapRouter;
+
+        await first.stop();
+
+        expect(shared.isClosed, isFalse);
+        expect(identical(notificationTapRouter, shared), isTrue);
+
+        await second.stop();
+
+        expect(shared.isClosed, isTrue);
+      },
+    );
 
     test('stop is idempotent for the tap stream', () async {
       final module = NotificationsModule();

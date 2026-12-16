@@ -5,7 +5,7 @@
 - **`NotificationService` takes a per-call `ZfaContext` and returns `Result<T, AppFailure>`.** The stored context field, the `bool`/`List` wrappers and the mutable `lastPortFailure` are removed; `ensurePermission`, `showNow`, `showScheduled`, `cancel`, `cancelAll`, `pending` and `delivered` all keep the typed result. A denied permission is `Err(PolicyDeniedFailure)`.
 - **`setPlatformNotificationPortFactory` is replaced by `platformNotificationPorts`** (`ZfaPlatformPortRegistry<NotificationPort>`), so platform state is resettable instead of an unresettable global. `NotificationPort` is a `ZfaPlatformPort`.
 - **Federated workspace layout.** The sub-packages moved under `packages/` and share one Dart workspace resolution; `zuraffa_permissions` resolves from pub.dev again (the private `pub.zuzu.dev` hosted pin is gone), and `lints` is included in the root `analysis_options.yaml`.
-- **Release gates.** Added `api.txt` (checked with `api_summary --check`), the `zuraffa_mutation_gate` scope (`mutation-scope.xml` + `scripts/mutation_gate.sh`) and hardened PR CI (`.github/workflows/ci.yml`: format, analyze `--fatal-infos`, tests per member, example, native Android/iOS/macOS builds; `mutation.yml` for the sharded mutation sweep).
+- **Release gates.** Added `api.txt` (checked with `api_summary --check`), the `zuraffa_mutation_gate` scope (`mutation-scope.xml` + `scripts/mutation_gate.sh`) and hardened PR CI (`.github/workflows/test.yml`: format, analyze `--fatal-infos`, tests per member, example, native Android/iOS/macOS builds; `mutation.yml` for the sharded mutation sweep).
 
 ## 8.0.0-dev.37 - 2026-12-13
 

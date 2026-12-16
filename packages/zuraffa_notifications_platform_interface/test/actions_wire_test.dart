@@ -127,6 +127,44 @@ void main() {
     },
   );
 
+  test(
+    'disposing one instance keeps the shared handler for the others',
+    () async {
+      final taps = <NotificationInteraction>[];
+      final first = MethodChannelZuraffaNotifications();
+      final second = MethodChannelZuraffaNotifications();
+      final sub = notificationTapRouter.taps.listen(taps.add);
+      addTearDown(sub.cancel);
+      addTearDown(notificationTapRouters.resetForTesting);
+
+      await first.listenForTaps();
+      await second.listenForTaps();
+      await first.dispose();
+
+      final data = const StandardMethodCodec().encodeMethodCall(
+        const MethodCall('onNotificationTap', {
+          'id': 'n5',
+          'actionId': 'default',
+        }),
+      );
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+            MethodChannelZuraffaNotifications.channel.name,
+            data,
+            (_) {},
+          );
+
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        taps,
+        hasLength(1),
+        reason: 'the second instance still owns the wiring',
+      );
+
+      await second.dispose();
+    },
+  );
+
   test('plain body taps keep text null', () async {
     final taps = <NotificationInteraction>[];
     final platform = MethodChannelZuraffaNotifications();

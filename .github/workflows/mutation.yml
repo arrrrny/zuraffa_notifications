@@ -6,11 +6,10 @@ name: mutation
 permissions:
   contents: read
 
+# Parked on workflow_dispatch (plus the manual shard input): this repo is
+# private and GitHub Actions is billing-blocked on our private repos. Run the
+# gate locally with ./scripts/mutation_gate.sh.
 on:
-  push:
-    branches: [master, main]
-  schedule:
-    - cron: '17 4 * * *'
   workflow_dispatch:
 
 concurrency:
