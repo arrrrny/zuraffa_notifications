@@ -12,7 +12,24 @@
 /// implement the port as federated siblings.
 library;
 
-export 'src/domain/permission/notification_port.dart';
+// ── shared contract (owned by the platform interface) ─────────────────
+// The port family and its value types live in the platform interface: the
+// OS packages must depend on it, never on this app-facing package, or the
+// endorsed `default_package` layout is a dependency cycle. Re-exported here
+// so the app-facing API stays exactly what it was.
+export 'package:zuraffa_notifications_platform_interface/zuraffa_notifications_contract.dart'
+    show
+        NotificationAction,
+        NotificationChannel,
+        NotificationImportance,
+        NotificationInteraction,
+        NotificationPort,
+        NotificationPortV2,
+        NotificationTapRouter,
+        PendingNotification,
+        notificationTapRouter,
+        notificationTapRouters,
+        platformNotificationPorts;
 export 'src/data/permission/in_memory_notification_adapter.dart';
 
 // ── inbox: accumulate, read/unread, delete, deeplinks, badge,
@@ -25,8 +42,6 @@ export 'src/data/engagement/notification_engagement_reporter.dart';
 
 // ── v2: actions, channels, interaction stream ─────────────────────────
 export 'src/data/v2/notification_port_v2.dart';
-export 'src/data/v2/notification_tap_router.dart';
-export 'src/domain/entities/enums/notification_importance.dart';
 export 'src/domain/entities/notification_request/notification_request.dart';
 export 'src/domain/entities/scheduled_notification/scheduled_notification.dart';
 export 'src/notification_service.dart';

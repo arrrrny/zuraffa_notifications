@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zuraffa_notifications/zuraffa_notifications.dart';
+import 'package:zuraffa_notifications_platform_interface/zuraffa_notifications_platform_interface.dart';
 
 import 'package:zuraffa_notifications_platform_interface/src/notification_wire_codec.dart';
 

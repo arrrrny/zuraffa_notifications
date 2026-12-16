@@ -1,10 +1,10 @@
 import 'package:zuraffa_core/zuraffa_core.dart';
+import 'package:zuraffa_notifications_platform_interface/zuraffa_notifications_contract.dart';
 import 'package:zuraffa_permissions/zuraffa_permissions.dart';
 
 import '../domain/entities/inbox_notification/inbox_notification.dart';
 import '../domain/entities/notification_request/notification_request.dart';
 import '../domain/entities/scheduled_notification/scheduled_notification.dart';
-import '../data/v2/notification_tap_router.dart';
 import '../notification_service.dart';
 
 /// The `zuraffa_notifications` composition module (3-phase [ZfaModule]).

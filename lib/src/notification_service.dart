@@ -1,13 +1,10 @@
 import 'package:zuraffa_core/zuraffa_core.dart';
+import 'package:zuraffa_notifications_platform_interface/zuraffa_notifications_contract.dart';
 import 'package:zuraffa_permissions/zuraffa_permissions.dart';
 
 import 'data/inbox/notification_inbox_service.dart';
 import 'data/permission/in_memory_notification_adapter.dart';
-import 'data/v2/notification_port_v2.dart';
-import 'domain/entities/enums/notification_importance.dart';
-import 'domain/permission/notification_port.dart';
 
-export 'domain/permission/notification_port.dart';
 export 'data/engagement/notification_engagement_reporter.dart';
 export 'data/inbox/notification_inbox_service.dart';
 export 'data/inbox/notification_inbox_store.dart';
@@ -173,42 +170,12 @@ class NotificationService {
       inbox?.handleTap(interaction);
 }
 
-/// The process-wide platform port slot for the real OS adapter.
-///
-/// A federated platform package registers its adapter here from
-/// `registerWith()` (Flutter runs it at app start):
-///
-/// ```dart
-/// platformNotificationPorts.register(MethodChannelNotificationAdapter());
-/// ```
-///
-/// Until one does, the package stays pure Dart and defaults to
-/// [InMemoryNotificationAdapter] — so it tests without a platform and
-/// consumers can still inject a custom [NotificationPort]. A
-/// [ZfaPlatformPortRegistry] (rather than a mutable factory variable) makes
-/// the state resettable: `resetForTesting()` disposes the registered port and
-/// the next read starts clean.
-///
-/// The registered platform adapter is cached (one native bridge per
-/// process), but the in-memory fallback is NOT: it carries mutable state
-/// (pending/delivered entries, the badge count), so every service that falls
-/// back gets its own instance instead of sharing one process-wide.
-final ZfaPlatformPortRegistry<NotificationPort> platformNotificationPorts =
-    ZfaPlatformPortRegistry<NotificationPort>(
-      _UnregisteredNotificationPort.new,
-    );
-
-/// The registry's placeholder for "no platform adapter registered": a
-/// marker with no state of its own, swapped for a fresh
-/// [InMemoryNotificationAdapter] on every read.
-final class _UnregisteredNotificationPort extends InMemoryNotificationAdapter {}
-
 /// The default [NotificationPort] when the caller injects none: the
 /// platform package's real adapter if one registered, otherwise a fresh
 /// in-memory default.
 NotificationPort defaultNotificationPort() {
   final port = platformNotificationPorts.port;
-  return port is _UnregisteredNotificationPort
+  return port is UnregisteredNotificationPort
       ? InMemoryNotificationAdapter()
       : port;
 }

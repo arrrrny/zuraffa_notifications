@@ -76,20 +76,28 @@ ZuraffaNotificationsPlatform.instance.taps.listen((tap) {
 ## Federated platform packages
 
 Real native implementations as federated sub-packages of one Dart
-workspace:
+workspace, endorsed by the app-facing package:
 
 ```text
 zuraffa_notifications/
 ├── pubspec.yaml                                  # workspace root (the app-facing package)
 ├── packages/
-│   ├── zuraffa_notifications_platform_interface/ # MethodChannel protocol + NotificationPort bridge + conformance subject
+│   ├── zuraffa_notifications_platform_interface/ # shared contract (port family, tap router, registry) + MethodChannel protocol + conformance subject
 │   ├── zuraffa_notifications_android/             # Kotlin — NotificationCompat, channels, badge, tap forwarding
 │   ├── zuraffa_notifications_ios/                 # Swift — UNUserNotificationCenter (scheduling, categories, badge, taps)
 │   └── zuraffa_notifications_macos/               # Swift — same UNUserNotificationCenter via AppKit settings
 └── example/
 ```
 
-Each OS package registers the real adapter from its `registerWith()`:
+The app-facing package declares each OS package as its platform default
+(`flutter.plugin.platforms.<os>.default_package`), so an app that depends on
+`zuraffa_notifications` alone gets the right native implementation. The
+dependency direction is app-facing → OS packages → platform interface: the
+platform interface owns the shared contract and never depends on the
+app-facing package.
+
+Each OS package registers the real adapter from its `registerWith()` (Flutter
+runs it at app start through the endorsed default):
 
 ```dart
 // zuraffa_notifications_android.registerWith(), and the same on iOS/macOS

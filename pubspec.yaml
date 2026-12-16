@@ -18,6 +18,10 @@ dependencies:
   http: ^1.2.0
   zorphy_annotation: ^3.8.2
   zuraffa_core: ^8.0.0-dev.37
+  zuraffa_notifications_android: ^8.0.0-dev.37
+  zuraffa_notifications_ios: ^8.0.0-dev.37
+  zuraffa_notifications_macos: ^8.0.0-dev.37
+  zuraffa_notifications_platform_interface: ^8.0.0-dev.37
   zuraffa_permissions: ^8.0.0-dev.33
 
 dev_dependencies:
@@ -29,6 +33,21 @@ dev_dependencies:
   test: ^1.24.0
   zorphy: ^3.8.2
   zuraffa_mutation_gate: ^0.11.1
+
+# Endorsed federated plugin: the app-facing package names the OS
+# implementation that provides each platform, so an app that depends on
+# `zuraffa_notifications` alone gets the right native plugin. The OS packages
+# are listed in `dependencies` above because Flutter resolves a
+# `default_package` only within the app's dependency graph.
+flutter:
+  plugin:
+    platforms:
+      android:
+        default_package: zuraffa_notifications_android
+      ios:
+        default_package: zuraffa_notifications_ios
+      macos:
+        default_package: zuraffa_notifications_macos
 
 dependency_overrides:
   xml: 7.1.0

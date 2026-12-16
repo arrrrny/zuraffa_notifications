@@ -1,8 +1,7 @@
 import 'dart:async';
 
 import 'package:zuraffa_core/zuraffa_core.dart';
-
-import '../../domain/permission/notification_port.dart';
+import 'package:zuraffa_notifications_platform_interface/zuraffa_notifications_contract.dart';
 
 /// Pure-Dart default adapter: an in-memory notification scheduler +
 /// delivery log (the seams tests drive).

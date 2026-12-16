@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:zuraffa_core/zuraffa_core.dart';
-import 'package:zuraffa_notifications/zuraffa_notifications.dart';
+
+import 'notification_port_v2.dart';
+import 'notification_tap_router.dart';
 
 /// Wire vocabulary for notification importance over the channel.
 abstract final class NotificationImportanceWire {

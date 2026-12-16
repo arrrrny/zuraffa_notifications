@@ -7,15 +7,15 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:zuraffa_core/zuraffa_core.dart';
 import 'package:zuraffa_notifications/zuraffa_notifications.dart';
-import 'package:zuraffa_notifications_macos/zuraffa_notifications_macos.dart';
 import 'package:zuraffa_notifications_platform_interface/zuraffa_notifications_platform_interface.dart';
 import 'package:zuraffa_permissions_macos/zuraffa_permissions_macos.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  // Explicitly register the platform adapters — the dartPluginClass
-  // auto-registration doesn't always fire for path-overridden plugins.
-  ZuraffaNotificationsMacOS.registerWith();
+  // The notification OS implementations are endorsed default packages of
+  // `zuraffa_notifications`, so the generated plugin registrant wires the
+  // right one per platform. zuraffa_permissions is not endorsed yet, so its
+  // macOS adapter is still registered explicitly.
   ZuraffaPermissionsMacOS.registerWith();
   // Wire tap forwarding AFTER the binding is initialized.
   unawaited(ZuraffaNotificationsPlatform.instance.listenForTaps());

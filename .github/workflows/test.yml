@@ -118,6 +118,19 @@ jobs:
               path: ../packages/zuraffa_notifications_macos
           YAML
           flutter pub get
+
+      # An unresolved `default_package` is only a WARNING during plugin
+      # resolution, so a regression would merge silently. Fail on it.
+      - name: endorsed default packages resolve
+        working-directory: example
+        run: |
+          out="$(flutter pub get 2>&1)"
+          printf '%s\n' "$out"
+          if printf '%s\n' "$out" | grep -q 'as the default plugin, but'; then
+            echo '::error::a default_package did not resolve to a plugin package'
+            exit 1
+          fi
+
       # No --fatal-infos here: the example carries a pre-existing Flutter 3.50
       # material.dart deprecation info, unrelated to this gate.
       - name: flutter analyze

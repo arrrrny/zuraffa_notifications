@@ -1,7 +1,7 @@
 import 'package:zuraffa_core/zuraffa_core.dart';
 
-import '../../domain/entities/enums/notification_importance.dart';
-import '../entities/notification_action/notification_action.dart';
+import 'notification_action.dart';
+import 'notification_importance.dart';
 
 /// A notification prepared for delivery.
 class PendingNotification {
@@ -54,8 +54,8 @@ class PendingNotification {
 /// The technology-agnostic local-notification contract.
 ///
 /// Consumers program against this port; platform adapters
-/// (zuraffa_notifications_android/ios/…) implement it. The default
-/// [InMemoryNotificationAdapter] records everything so notification
+/// (zuraffa_notifications_android/ios/…) implement it. The app-facing
+/// package's in-memory adapter records everything so notification
 /// logic tests in pure Dart.
 ///
 /// Every method takes the ambient [ZfaContext] as its trailing

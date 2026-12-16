@@ -21,7 +21,6 @@ dependencies:
   flutter:
     sdk: flutter
   zuraffa_core: ^8.0.0-dev.37
-  zuraffa_notifications: ^8.0.0-dev.37
   zuraffa_notifications_platform_interface: ^8.0.0-dev.37
 
 dev_dependencies:
