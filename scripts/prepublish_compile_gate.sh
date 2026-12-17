@@ -28,6 +28,8 @@ fi
 PAIRS=(
   "zuraffa_notifications=.."
   "zuraffa_notifications_platform_interface=../packages/zuraffa_notifications_platform_interface"
+  "zuraffa_notifications_android=../packages/zuraffa_notifications_android"
+  "zuraffa_notifications_ios=../packages/zuraffa_notifications_ios"
   "zuraffa_notifications_macos=../packages/zuraffa_notifications_macos"
   "zuraffa_permissions=../../zuraffa_permissions/packages/zuraffa_permissions"
   "zuraffa_permissions_platform_interface=../../zuraffa_permissions/packages/zuraffa_permissions_platform_interface"
