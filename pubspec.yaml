@@ -17,7 +17,7 @@ workspace:
 dependencies:
   http: ^1.2.0
   zorphy_annotation: ^3.9.5
-  zuraffa_core: ^8.0.0-dev.37
+  zuraffa_core: ^8.0.0-dev.45
   zuraffa_notifications_android: ^8.0.0-dev.45
   zuraffa_notifications_ios: ^8.0.0-dev.45
   zuraffa_notifications_macos: ^8.0.0-dev.45
