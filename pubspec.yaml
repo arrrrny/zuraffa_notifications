@@ -7,6 +7,7 @@ issue_tracker: https://github.com/arrrrny/zuraffa_notifications/issues
 
 environment:
   sdk: ^3.11.0
+  flutter: ">=3.41.0"
 
 workspace:
   - packages/zuraffa_notifications_platform_interface
