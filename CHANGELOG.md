@@ -1,3 +1,7 @@
+## 8.0.0-dev.45 - 2026-12-17
+
+Zuraffa 8.0.0-dev.45: zorphy ^3.9.5, zuraffa_core ^8.0.0-dev.45
+
 ## Unreleased
 
 - **Endorsed federated plugin.** The app-facing package now declares `flutter.plugin.platforms.{android,ios,macos}.default_package` and depends on the three OS packages, so an app that depends on `zuraffa_notifications` alone resolves the right native implementation for its platform (previously the OS packages had to be wired explicitly). The shared contract (`NotificationPort` family, `PendingNotification`, `NotificationAction`, `NotificationImportance`, `NotificationInteraction`, `NotificationTapRouter`, `platformNotificationPorts`) moved to `zuraffa_notifications_platform_interface`, re-exported unchanged from `zuraffa_notifications`: the platform interface no longer depends on the app-facing package, which is what made the endorsed declaration a dependency cycle. The OS packages now depend only on the platform interface.
