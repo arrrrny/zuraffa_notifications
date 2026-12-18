@@ -19,10 +19,10 @@ dependencies:
   http: ^1.2.0
   zorphy_annotation: ^3.9.6
   zuraffa_core: ^8.0.0-dev.45
-  zuraffa_notifications_android: ^8.0.0-dev.47
-  zuraffa_notifications_ios: ^8.0.0-dev.47
-  zuraffa_notifications_macos: ^8.0.0-dev.47
-  zuraffa_notifications_platform_interface: ^8.0.0-dev.47
+  zuraffa_notifications_android: ^8.0.0-dev.49
+  zuraffa_notifications_ios: ^8.0.0-dev.49
+  zuraffa_notifications_macos: ^8.0.0-dev.49
+  zuraffa_notifications_platform_interface: ^8.0.0-dev.49
   zuraffa_permissions: ^8.0.0-dev.47
 
 dev_dependencies:
