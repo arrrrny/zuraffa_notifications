@@ -74,7 +74,7 @@ void main() {
       );
     });
 
-    test('the platform interface is kernel-only and carries its token', () {
+    test('the platform interface is kernel-only', () {
       final pubspec = read(
         'packages/zuraffa_notifications_platform_interface/pubspec.yaml',
       );

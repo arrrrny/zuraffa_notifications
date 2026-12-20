@@ -5,10 +5,13 @@ name: CI
 # the proof, TDD, coverage and test gates. Every action and reusable workflow
 # is pinned to a commit SHA (a tag is mutable); the trailing comment names the
 # pin.
+#
+# Parked on workflow_dispatch: this repo is private and GitHub Actions is
+# billing-blocked on our private repos, so an active trigger only adds a
+# permanently-red check to every PR. Run the same gate locally with
+# ./scripts/local_ci.sh.
 on:
-  push:
-    branches: [master]
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read

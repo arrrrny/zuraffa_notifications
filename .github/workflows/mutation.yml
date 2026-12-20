@@ -2,13 +2,15 @@ name: mutation
 
 # The 100% mutation gate is too expensive for every PR: the reusable caller
 # sweeps only the changed files (`mode: diff`) with auto-scoped hand-written
-# sources across the federated workspace. It runs post-merge and on demand.
+# sources across the federated workspace. It runs on demand.
 permissions:
   contents: read
 
+# Parked on workflow_dispatch: this repo is private and GitHub Actions is
+# billing-blocked on our private repos, so an active trigger only adds a
+# permanently-red check to every PR. Run the same gate locally with
+# ./scripts/local_ci.sh.
 on:
-  push:
-    branches: [master]
   workflow_dispatch:
 
 concurrency:
