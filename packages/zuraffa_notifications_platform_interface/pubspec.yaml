@@ -7,20 +7,12 @@ issue_tracker: https://github.com/arrrrny/zuraffa_notifications/issues
 
 environment:
   sdk: ^3.11.0
-  flutter: ">=3.41.0"
 
 dependencies:
-  flutter:
-    sdk: flutter
-  plugin_platform_interface: ^2.1.8
   zuraffa_core: ^8.0.0-dev.51
 
 dev_dependencies:
-  flutter_test:
-    sdk: flutter
-  flutter_lints: ^6.0.0
-
-# Fleet-wide xml policy: pin the override to the latest xml so graphs that
-# still transitively pull the abandoned minio (xml 6.x) resolve cleanly.
+  lints: ^6.0.0
+  test: ^1.24.0
 
 resolution: workspace

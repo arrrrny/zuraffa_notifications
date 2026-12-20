@@ -4,6 +4,7 @@ import 'package:zuraffa_permissions/zuraffa_permissions.dart';
 
 import 'data/inbox/notification_inbox_service.dart';
 import 'data/permission/in_memory_notification_adapter.dart';
+import 'platform/messenger_install.dart';
 
 export 'data/engagement/notification_engagement_reporter.dart';
 export 'data/inbox/notification_inbox_service.dart';
@@ -43,7 +44,9 @@ class NotificationService {
     PermissionService? permissions,
     this.inbox,
   }) : port = port ?? defaultNotificationPort(),
-       permissions = permissions ?? PermissionService();
+       permissions = permissions ?? PermissionService() {
+    installNotificationMessenger();
+  }
 
   /// Requests the notification permission if undetermined; returns
   /// whether notifications may be shown. Permanently-denied answers
@@ -183,6 +186,7 @@ class NotificationService {
 /// platform package's real adapter if one registered, otherwise a fresh
 /// in-memory default.
 NotificationPort defaultNotificationPort() {
+  installNotificationMessenger();
   final port = platformNotificationPorts.port;
   return port is UnregisteredNotificationPort
       ? InMemoryNotificationAdapter()

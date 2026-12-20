@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:zuraffa_core/zuraffa_core.dart';
 
 import 'notification_port_v2.dart';
@@ -69,12 +68,9 @@ abstract final class NotificationImportanceWire {
 ///   deeplink?, text?) — the plugins invoke it when the user taps;
 ///   `text` carries what the user typed into a text-input action
 ///   (absent for plain body taps and plain action buttons).
-abstract class ZuraffaNotificationsPlatform extends PlatformInterface
-    implements ZfaPlatformPort {
+abstract base class ZuraffaNotificationsPlatform implements ZfaPlatformPort {
   /// Constructs a platform interface.
-  ZuraffaNotificationsPlatform() : super(token: _token);
-
-  static final Object _token = Object();
+  ZuraffaNotificationsPlatform();
 
   static ZuraffaNotificationsPlatform _instance =
       DefaultZuraffaNotificationsPlatform();
@@ -83,8 +79,11 @@ abstract class ZuraffaNotificationsPlatform extends PlatformInterface
   static ZuraffaNotificationsPlatform get instance => _instance;
 
   /// Platform packages set this to their native implementation.
+  ///
+  /// The `base` modifier on the contract makes this extend-only: a class
+  /// outside this library cannot `implements` it, so a substitute can never
+  /// drop the lifecycle members by accident.
   static set instance(ZuraffaNotificationsPlatform value) {
-    PlatformInterface.verifyToken(value, _token);
     _instance = value;
   }
 
@@ -137,7 +136,8 @@ abstract class ZuraffaNotificationsPlatform extends PlatformInterface
 
 /// The fallback used before a platform package registers: every
 /// operation is a safe no-op (nothing shows, nothing errors).
-class DefaultZuraffaNotificationsPlatform extends ZuraffaNotificationsPlatform {
+final class DefaultZuraffaNotificationsPlatform
+    extends ZuraffaNotificationsPlatform {
   @override
   Future<void> showNotification(Map<String, Object?> notification) async {}
 

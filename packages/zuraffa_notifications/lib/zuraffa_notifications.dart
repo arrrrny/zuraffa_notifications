@@ -31,6 +31,7 @@ export 'package:zuraffa_notifications_platform_interface/zuraffa_notifications_c
         notificationTapRouters,
         platformNotificationPorts;
 export 'src/data/permission/in_memory_notification_adapter.dart';
+export 'src/platform/messenger_install.dart';
 
 // ── inbox: accumulate, read/unread, delete, deeplinks, badge,
 //    engagement ──────────────────────────────────────────────────────

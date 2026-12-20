@@ -1,36 +1,42 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
-
+import 'notification_messenger.dart';
 import 'notification_platform_interface.dart';
 import 'notification_tap_router.dart';
 import 'notification_wire_codec.dart';
 
-/// The MethodChannel client half for notifications — the native
-/// Kotlin/Swift plugins implement the same channel name and protocol.
-class MethodChannelZuraffaNotifications extends ZuraffaNotificationsPlatform {
-  /// The shared channel every platform package registers.
-  static const MethodChannel channel = MethodChannel('zuraffa_notifications');
+/// The channel client half for notifications — the native Kotlin/Swift
+/// plugins implement the same channel name and protocol.
+///
+/// The channel itself is not owned here: [notificationMessenger] is the
+/// installed messenger (a Flutter `MethodChannel` in an app, a fake in a
+/// test), so this package stays kernel-only.
+final class MethodChannelZuraffaNotifications
+    extends ZuraffaNotificationsPlatform {
+  /// The channel name every platform package registers on.
+  static const String channelName = 'zuraffa_notifications';
+
+  NotificationMessenger get _channel => notificationMessenger;
 
   @override
   Future<void> showNotification(Map<String, Object?> notification) async {
-    await channel.invokeMethod<void>('showNotification', notification);
+    await _channel.invokeMethod<void>('showNotification', notification);
   }
 
   @override
   Future<bool> cancelNotification(String id) async {
-    final removed = await channel.invokeMethod<bool>('cancelNotification', id);
+    final removed = await _channel.invokeMethod<bool>('cancelNotification', id);
     return removed ?? false;
   }
 
   @override
   Future<void> cancelAllNotifications() async {
-    await channel.invokeMethod<void>('cancelAllNotifications');
+    await _channel.invokeMethod<void>('cancelAllNotifications');
   }
 
   @override
   Future<List<Map<String, Object?>>> getPendingNotifications() async {
-    final raw = await channel.invokeMethod<List<Object?>>(
+    final raw = await _channel.invokeMethod<List<Object?>>(
       'getPendingNotifications',
     );
     return _normalizeList(raw);
@@ -38,7 +44,7 @@ class MethodChannelZuraffaNotifications extends ZuraffaNotificationsPlatform {
 
   @override
   Future<List<Map<String, Object?>>> getDeliveredNotifications() async {
-    final raw = await channel.invokeMethod<List<Object?>>(
+    final raw = await _channel.invokeMethod<List<Object?>>(
       'getDeliveredNotifications',
     );
     return _normalizeList(raw);
@@ -46,7 +52,7 @@ class MethodChannelZuraffaNotifications extends ZuraffaNotificationsPlatform {
 
   @override
   Future<bool> openNotificationSettings() async {
-    final launched = await channel.invokeMethod<bool>(
+    final launched = await _channel.invokeMethod<bool>(
       'openNotificationSettings',
     );
     return launched ?? false;
@@ -54,21 +60,18 @@ class MethodChannelZuraffaNotifications extends ZuraffaNotificationsPlatform {
 
   @override
   Future<void> registerChannel(Map<String, Object?> channel) async {
-    await MethodChannelZuraffaNotifications.channel.invokeMethod<void>(
-      'registerChannel',
-      channel,
-    );
+    await _channel.invokeMethod<void>('registerChannel', channel);
   }
 
   @override
   Future<void> setBadgeCount(int count) async {
-    await channel.invokeMethod<void>('setBadgeCount', count);
+    await _channel.invokeMethod<void>('setBadgeCount', count);
   }
 
   bool _tapsWired = false;
 
   /// How many live instances have the shared channel's tap handler wired.
-  /// The channel and its handler are static, so the handler is uninstalled
+  /// The channel and its handler are shared, so the handler is uninstalled
   /// only when the last owner releases it.
   static int _tapWiringOwners = 0;
 
@@ -76,32 +79,34 @@ class MethodChannelZuraffaNotifications extends ZuraffaNotificationsPlatform {
   /// native the Dart handler is live so a buffered cold-start tap
   /// (Android holds the launcher intent until now) is flushed.
   ///
-  /// Must be called AFTER the Flutter binding is initialized (from
-  /// `main()` after `WidgetsFlutterBinding.ensureInitialized()`, or a
-  /// post-frame callback). Implementations without buffering just ignore
-  /// the `tapsReady` call. Idempotent.
+  /// Must be called AFTER the host's messenger is installed (a Flutter app
+  /// calls it after `WidgetsFlutterBinding.ensureInitialized()`).
+  /// Implementations without buffering just ignore the `tapsReady` call.
+  /// Idempotent.
   @override
   Future<void> listenForTaps() async {
-    channel.setMethodCallHandler(_handleMethodCall);
+    _channel.setMethodCallHandler(_handleMethodCall);
     if (!_tapsWired) {
       _tapsWired = true;
       _tapWiringOwners++;
     }
     try {
-      await channel.invokeMethod<void>('tapsReady');
+      await _channel.invokeMethod<void>('tapsReady');
     } on MissingPluginException {
       // No native handler is registered (desktop/web/tests): the
       // `tapsReady` hint is best-effort and the Dart side is still wired.
     }
   }
 
-  static Future<Object?> _handleMethodCall(MethodCall call) async {
-    if (call.method != 'onNotificationTap') return null;
-    final args = call.arguments;
-    if (args is Map) {
+  static Future<Object?> _handleMethodCall(
+    String method,
+    Object? arguments,
+  ) async {
+    if (method != 'onNotificationTap') return null;
+    if (arguments is Map) {
       notificationTapRouter.add(
         NotificationWireCodec.tapFromMap(
-          args,
+          arguments,
           timestampMillis: DateTime.now().millisecondsSinceEpoch,
         ),
       );
@@ -118,7 +123,7 @@ class MethodChannelZuraffaNotifications extends ZuraffaNotificationsPlatform {
       _tapsWired = false;
       _tapWiringOwners--;
       if (_tapWiringOwners == 0) {
-        channel.setMethodCallHandler(null);
+        _channel.setMethodCallHandler(null);
       }
     }
     await super.dispose();

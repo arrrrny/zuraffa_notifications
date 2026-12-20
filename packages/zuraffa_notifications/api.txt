@@ -1,10 +1,12 @@
 environment:
+  flutter: >=3.41.0
   sdk: ^3.11.0
 package:zuraffa_notifications/zuraffa_notifications.dart:
   notificationTapRouter (static getter: NotificationTapRouter)
   notificationTapRouters (static getter: ZfaPlatformPortRegistry<NotificationTapRouter>)
   platformNotificationPorts (static getter: ZfaPlatformPortRegistry<NotificationPort>)
   defaultNotificationPort (function: NotificationPort Function())
+  installNotificationMessenger (function: void Function())
   vendureEngagementReporter (function: NotificationEngagementReporter Function({required Client client, String document = 'mutation TrackNotificationEngagement(\$input: NotificationEngagementInput!) {\n  trackNotificationEngagement(input: \$input) {\n    id\n  }\n}', required Uri endpoint, Map<String, String> headers = {}}))
   $InboxNotification (class extends Object, abstract):
     new (constructor: $InboxNotification Function())
@@ -101,6 +103,10 @@ package:zuraffa_notifications/zuraffa_notifications.dart:
     markAllRead (method: Future<int> Function(int))
     upsert (method: Future<void> Function(InboxNotification))
     upsertAll (method: Future<void> Function(Iterable<InboxNotification>))
+  InboxListFilter (enum):
+    all (enum constant: InboxListFilter)
+    unread (enum constant: InboxListFilter)
+    values (static const getter: List<InboxListFilter>)
   InboxNotification (class extends Object implements ZorphyEntityBase<String>, ZorphyBoundedWireEncodable, final):
     bodyPointer (static const getter: String = '/body')
     categoryPointer (static const getter: String = '/category')
@@ -253,24 +259,23 @@ package:zuraffa_notifications/zuraffa_notifications.dart:
     unspecified (enum constant: NotificationImportance)
     values (static const getter: List<NotificationImportance>)
   NotificationInboxService (class extends Object):
-    new (constructor: NotificationInboxService Function({ZfaContext? context, NotificationEngagementReporter? engagement, NotificationPort? port, NotificationInboxStore? store}))
-    context (getter: ZfaContext)
+    new (constructor: NotificationInboxService Function({NotificationEngagementReporter? engagement, NotificationPort? port, NotificationInboxStore? store}))
     engagementFailures (getter: int)
     engagementFailures= (setter: int)
     port (getter: NotificationPort?)
     store (getter: NotificationInboxStore)
-    deeplinkFor (method: Future<String?> Function(String))
-    delete (method: Future<bool> Function(String))
-    deleteAll (method: Future<int> Function())
-    handleTap (method: Future<String?> Function(NotificationInteraction))
-    ingest (method: Future<InboxNotification> Function(PendingNotification, {int? receivedAt}))
-    list (method: Future<List<InboxNotification>> Function({bool unreadOnly = false}))
-    markAllRead (method: Future<int> Function())
-    markRead (method: Future<InboxNotification?> Function(String))
-    markUnread (method: Future<InboxNotification?> Function(String))
-    reconcile (method: Future<InboxReconciliation> Function(Iterable<InboxNotification>, {Iterable<String> removedIds = []}))
-    syncBadge (method: Future<void> Function())
-    unreadCount (method: Future<int> Function())
+    deeplinkFor (method: Future<Result<String?, AppFailure>> Function(String, ZfaContext))
+    delete (method: Future<Result<bool, AppFailure>> Function(String, ZfaContext))
+    deleteAll (method: Future<Result<int, AppFailure>> Function(ZfaContext))
+    handleTap (method: Future<Result<String?, AppFailure>> Function(NotificationInteraction, ZfaContext))
+    ingest (method: Future<Result<InboxNotification, AppFailure>> Function(PendingNotification, {required ZfaContext context, int? receivedAt}))
+    list (method: Future<Result<List<InboxNotification>, AppFailure>> Function({required ZfaContext context, InboxListFilter filter = InboxListFilter.all}))
+    markAllRead (method: Future<Result<int, AppFailure>> Function(ZfaContext))
+    markRead (method: Future<Result<InboxNotification?, AppFailure>> Function(String, ZfaContext))
+    markUnread (method: Future<Result<InboxNotification?, AppFailure>> Function(String, ZfaContext))
+    reconcile (method: Future<Result<InboxReconciliation, AppFailure>> Function(Iterable<InboxNotification>, {required ZfaContext context, Iterable<String> removedIds = []}))
+    syncBadge (method: Future<Result<void, AppFailure>> Function(ZfaContext))
+    unreadCount (method: Future<Result<int, AppFailure>> Function(ZfaContext))
   NotificationInboxStore (class extends Object, abstract):
     new (constructor: NotificationInboxStore Function())
     delete (method: Future<bool> Function(String))
@@ -399,7 +404,7 @@ package:zuraffa_notifications/zuraffa_notifications.dart:
     cancelAll (method: Future<Result<void, AppFailure>> Function(ZfaContext))
     delivered (method: Future<Result<List<PendingNotification>, AppFailure>> Function(ZfaContext))
     ensurePermission (method: Future<Result<bool, AppFailure>> Function(ZfaContext))
-    handleTap (method: Future<String?> Function(NotificationInteraction))
+    handleTap (method: Future<Result<String?, AppFailure>> Function(NotificationInteraction, ZfaContext))
     pending (method: Future<Result<List<PendingNotification>, AppFailure>> Function(ZfaContext))
     showNow (method: Future<Result<void, AppFailure>> Function({List<NotificationAction> actions = [], required String body, String? category, required ZfaContext context, String? deeplink, required String id, NotificationImportance importance = NotificationImportance.default_, Map<String, Object?> payload = {}, String? subtitle, required String title}))
     showScheduled (method: Future<Result<void, AppFailure>> Function({List<NotificationAction> actions = [], required String body, String? category, required ZfaContext context, String? deeplink, required String id, NotificationImportance importance = NotificationImportance.default_, Map<String, Object?> payload = {}, required int scheduledAt, String? subtitle, required String title}))
@@ -542,52 +547,52 @@ dart:core:
   int (referenced)
 package:http/src/client.dart (^1.2.0):
   Client (referenced)
-package:zorphy_annotation/src/archetype_bases.dart (^3.8.2):
+package:zorphy_annotation/src/archetype_bases.dart (^3.9.6):
   ZorphyBoundedWireEncodable (referenced)
   ZorphyEntityBase (referenced)
-package:zorphy_annotation/src/boundary.dart (^3.8.2):
+package:zorphy_annotation/src/boundary.dart (^3.9.6):
   ZorphyBoundaryResult (referenced)
-package:zorphy_annotation/src/lens.dart (^3.8.2):
+package:zorphy_annotation/src/lens.dart (^3.9.6):
   ZorphyLens (referenced)
-package:zorphy_annotation/src/patch.dart (^3.8.2):
+package:zorphy_annotation/src/patch.dart (^3.9.6):
   PatchValue (referenced)
   ZorphyPatch (referenced)
-package:zorphy_annotation/src/zorphy_entity_descriptor.dart (^3.8.2):
+package:zorphy_annotation/src/zorphy_entity_descriptor.dart (^3.9.6):
   ZorphySingleKeyDescriptor (referenced)
-package:zorphy_annotation/src/zorphy_field.dart (^3.8.2):
+package:zorphy_annotation/src/zorphy_field.dart (^3.9.6):
   ZorphyField (referenced)
-package:zorphy_annotation/src/zorphy_wire_mode.dart (^3.8.2):
+package:zorphy_annotation/src/zorphy_wire_mode.dart (^3.9.6):
   ZorphyWireMode (referenced)
-package:zuraffa_core/src/durable/module/zfa_module.dart (^8.0.0-dev.37):
+package:zuraffa_core/src/durable/module/zfa_module.dart (^8.0.0-dev.51):
   ZfaBootstrapBuilder (referenced)
   ZfaModule (referenced)
-package:zuraffa_core/src/durable/store/zfa_type_registry.dart (^8.0.0-dev.37):
+package:zuraffa_core/src/durable/store/zfa_type_registry.dart (^8.0.0-dev.51):
   ZfaTypeRegistry (referenced)
-package:zuraffa_core/src/runtime/context/zfa_context.dart (^8.0.0-dev.37):
+package:zuraffa_core/src/runtime/context/zfa_context.dart (^8.0.0-dev.51):
   ZfaContext (referenced)
-package:zuraffa_core/src/runtime/failure/app_failure.dart (^8.0.0-dev.37):
+package:zuraffa_core/src/runtime/failure/app_failure.dart (^8.0.0-dev.51):
   AppFailure (referenced)
-package:zuraffa_core/src/runtime/failure/result.dart (^8.0.0-dev.37):
+package:zuraffa_core/src/runtime/failure/result.dart (^8.0.0-dev.51):
   Result (referenced)
-package:zuraffa_core/src/runtime/platform/zfa_platform_port.dart (^8.0.0-dev.37):
+package:zuraffa_core/src/runtime/platform/zfa_platform_port.dart (^8.0.0-dev.51):
   ZfaPlatformPort (referenced)
   ZfaPlatformPortRegistry (referenced)
-package:zuraffa_notifications_platform_interface/src/notification_action.dart (^8.0.0-dev.37):
+package:zuraffa_notifications_platform_interface/src/notification_action.dart (^8.0.0-dev.51):
   NotificationAction (see above)
-package:zuraffa_notifications_platform_interface/src/notification_importance.dart (^8.0.0-dev.37):
+package:zuraffa_notifications_platform_interface/src/notification_importance.dart (^8.0.0-dev.51):
   NotificationImportance (see above)
-package:zuraffa_notifications_platform_interface/src/notification_port.dart (^8.0.0-dev.37):
+package:zuraffa_notifications_platform_interface/src/notification_port.dart (^8.0.0-dev.51):
   NotificationPort (see above)
   PendingNotification (see above)
-package:zuraffa_notifications_platform_interface/src/notification_port_v2.dart (^8.0.0-dev.37):
+package:zuraffa_notifications_platform_interface/src/notification_port_v2.dart (^8.0.0-dev.51):
   NotificationChannel (see above)
   NotificationInteraction (see above)
   NotificationPortV2 (see above)
-package:zuraffa_notifications_platform_interface/src/notification_tap_router.dart (^8.0.0-dev.37):
+package:zuraffa_notifications_platform_interface/src/notification_tap_router.dart (^8.0.0-dev.51):
   notificationTapRouter (see above)
   notificationTapRouters (see above)
   NotificationTapRouter (see above)
-package:zuraffa_notifications_platform_interface/src/platform_notification_ports.dart (^8.0.0-dev.37):
+package:zuraffa_notifications_platform_interface/src/platform_notification_ports.dart (^8.0.0-dev.51):
   platformNotificationPorts (see above)
-package:zuraffa_permissions/src/permission_service.dart (^8.0.0-dev.33):
+package:zuraffa_permissions/src/permission_service.dart (^8.0.0-dev.51):
   PermissionService (referenced)

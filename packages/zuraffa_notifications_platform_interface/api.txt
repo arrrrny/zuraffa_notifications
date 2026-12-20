@@ -1,11 +1,12 @@
 environment:
-  flutter: >=3.41.0
   sdk: ^3.11.0
 package:zuraffa_notifications_platform_interface/zuraffa_notifications_platform_interface.dart:
+  notificationMessenger (static getter: NotificationMessenger)
+  notificationMessenger= (static setter: NotificationMessenger)
   notificationTapRouter (static getter: NotificationTapRouter)
   notificationTapRouters (static getter: ZfaPlatformPortRegistry<NotificationTapRouter>)
   platformNotificationPorts (static getter: ZfaPlatformPortRegistry<NotificationPort>)
-  DefaultZuraffaNotificationsPlatform (class extends ZuraffaNotificationsPlatform):
+  DefaultZuraffaNotificationsPlatform (class extends ZuraffaNotificationsPlatform, final):
     new (constructor: DefaultZuraffaNotificationsPlatform Function())
     cancelAllNotifications (method: Future<void> Function())
     cancelNotification (method: Future<bool> Function(String))
@@ -25,8 +26,8 @@ package:zuraffa_notifications_platform_interface/zuraffa_notifications_platform_
     pending (method: Future<Result<List<PendingNotification>, AppFailure>> Function(ZfaContext))
     setBadgeCount (method: Future<Result<void, AppFailure>> Function(int, ZfaContext))
     show (method: Future<Result<void, AppFailure>> Function(PendingNotification, ZfaContext))
-  MethodChannelZuraffaNotifications (class extends ZuraffaNotificationsPlatform):
-    channel (static const getter: MethodChannel = MethodChannel('zuraffa_notifications'))
+  MethodChannelZuraffaNotifications (class extends ZuraffaNotificationsPlatform, final):
+    channelName (static const getter: String = 'zuraffa_notifications')
     new (constructor: MethodChannelZuraffaNotifications Function())
     cancelAllNotifications (method: Future<void> Function())
     cancelNotification (method: Future<bool> Function(String))
@@ -38,6 +39,10 @@ package:zuraffa_notifications_platform_interface/zuraffa_notifications_platform_
     registerChannel (method: Future<void> Function(Map<String, Object?>))
     setBadgeCount (method: Future<void> Function(int))
     showNotification (method: Future<void> Function(Map<String, Object?>))
+  MissingPluginException (class extends Object implements Exception):
+    new (constructor: MissingPluginException Function(String))
+    method (getter: String)
+    toString (method: String Function())
   NotificationAction (class extends Object):
     new (const constructor: NotificationAction Function({required String id, bool opensApp = true, String? placeholder, bool textInput = false, required String title}))
     hashCode (getter: int)
@@ -75,6 +80,9 @@ package:zuraffa_notifications_platform_interface/zuraffa_notifications_platform_
     notificationId (getter: String)
     text (getter: String?)
     timestamp (getter: int)
+  NotificationMessenger (class extends Object, abstract, interface):
+    invokeMethod (method: Future<T?> Function<T>(String, [Object?]))
+    setMethodCallHandler (method: void Function(Future<Object?> Function(String, Object?)?))
   NotificationPort (class extends Object implements ZfaPlatformPort, abstract):
     new (constructor: NotificationPort Function())
     cancel (method: Future<Result<bool, AppFailure>> Function(String, ZfaContext))
@@ -114,6 +122,15 @@ package:zuraffa_notifications_platform_interface/zuraffa_notifications_platform_
     scheduledAt (getter: int?)
     subtitle (getter: String?)
     title (getter: String)
+  PlatformException (class extends Object implements Exception):
+    new (constructor: PlatformException Function({required String code, String? message}))
+    code (getter: String)
+    message (getter: String?)
+    toString (method: String Function())
+  UnavailableNotificationMessenger (class extends Object implements NotificationMessenger):
+    new (const constructor: UnavailableNotificationMessenger Function())
+    invokeMethod (method: Future<T?> Function<T>(String, [Object?]))
+    setMethodCallHandler (method: void Function(Future<Object?> Function(String, Object?)?))
   UnregisteredNotificationPort (class extends NotificationPort, final):
     new (constructor: UnregisteredNotificationPort Function())
     cancel (method: Future<Result<bool, AppFailure>> Function(String, ZfaContext))
@@ -122,7 +139,7 @@ package:zuraffa_notifications_platform_interface/zuraffa_notifications_platform_
     pending (method: Future<Result<List<PendingNotification>, AppFailure>> Function(ZfaContext))
     setBadgeCount (method: Future<Result<void, AppFailure>> Function(int, ZfaContext))
     show (method: Future<Result<void, AppFailure>> Function(PendingNotification, ZfaContext))
-  ZuraffaNotificationsPlatform (class extends PlatformInterface implements ZfaPlatformPort, abstract):
+  ZuraffaNotificationsPlatform (class extends Object implements ZfaPlatformPort, abstract, base):
     instance (static getter: ZuraffaNotificationsPlatform)
     instance= (static setter: ZuraffaNotificationsPlatform)
     new (constructor: ZuraffaNotificationsPlatform Function())
@@ -170,16 +187,13 @@ dart:async:
   Future (referenced)
   Stream (referenced)
 dart:core:
+  Exception (referenced)
   List (referenced)
   Map (referenced)
   Object (referenced)
   String (referenced)
   bool (referenced)
   int (referenced)
-package:flutter/src/services/platform_channel.dart ({sdk: flutter}):
-  MethodChannel (referenced)
-package:plugin_platform_interface/plugin_platform_interface.dart (^2.1.8):
-  PlatformInterface (referenced)
 package:zuraffa_core/src/durable/module/zfa_module.dart (^8.0.0-dev.51):
   ZfaModule (referenced)
 package:zuraffa_core/src/runtime/context/zfa_context.dart (^8.0.0-dev.51):

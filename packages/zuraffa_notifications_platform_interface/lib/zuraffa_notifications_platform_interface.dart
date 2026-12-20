@@ -12,6 +12,7 @@ export 'src/notification_port_v2.dart';
 export 'src/notification_tap_router.dart';
 export 'src/platform_notification_ports.dart';
 export 'src/notification_platform_interface.dart';
+export 'src/notification_messenger.dart';
 export 'src/method_channel_zuraffa_notifications.dart';
 export 'src/method_channel_notification_adapter.dart';
 export 'src/notification_wire_codec.dart';
