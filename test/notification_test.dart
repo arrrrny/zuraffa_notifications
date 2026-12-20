@@ -298,7 +298,6 @@ void main() {
 
         await module.start(contextA);
         final first = module.inbox;
-        expect(first.context, contextA);
 
         await module.stop();
         await module.start(contextB);
@@ -306,9 +305,13 @@ void main() {
         expect(
           identical(module.inbox, first),
           isFalse,
-          reason: 'the inbox must not keep forwarding the old context',
+          reason: 'an owned inbox is released on stop and rebuilt on start',
         );
-        expect(module.inbox.context, contextB);
+        expect(
+          (await module.inbox.syncBadge(contextB)).isOk,
+          isTrue,
+          reason: 'the rebuilt inbox takes the caller context per call',
+        );
         await module.stop();
       },
     );

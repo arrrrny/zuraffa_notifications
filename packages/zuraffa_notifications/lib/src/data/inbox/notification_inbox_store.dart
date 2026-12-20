@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:zorphy_annotation/zorphy_annotation.dart';
+
 import '../../domain/entities/inbox_notification/inbox_notification.dart';
 import '../../domain/entities/inbox_notification/inbox_notification_read_state.dart';
 
@@ -201,7 +203,10 @@ class FileNotificationInboxStore implements NotificationInboxStore {
       final normalized = entry['importance'] == 'default'
           ? <String, Object?>{...entry, 'importance': 'default_'}
           : entry;
-      final decoded = InboxNotification.fromJson(normalized).valueOrNull;
+      final decoded = InboxNotification.fromWire(
+        normalized,
+        mode: ZorphyWireMode.strict,
+      ).valueOrNull;
       if (decoded != null) {
         parsed[decoded.id] = decoded;
       } else {
@@ -220,7 +225,7 @@ class FileNotificationInboxStore implements NotificationInboxStore {
     final payload = jsonEncode({
       'version': 1,
       'entries': [
-        for (final entry in entries.values) entry.toJson(),
+        for (final entry in entries.values) entry.toWire(),
         ...unparsed,
       ],
     });

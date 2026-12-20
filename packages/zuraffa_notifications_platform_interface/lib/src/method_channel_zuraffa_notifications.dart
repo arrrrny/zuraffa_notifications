@@ -95,7 +95,7 @@ class MethodChannelZuraffaNotifications extends ZuraffaNotificationsPlatform {
     }
   }
 
-  static Future<dynamic> _handleMethodCall(MethodCall call) async {
+  static Future<Object?> _handleMethodCall(MethodCall call) async {
     if (call.method != 'onNotificationTap') return null;
     final args = call.arguments;
     if (args is Map) {

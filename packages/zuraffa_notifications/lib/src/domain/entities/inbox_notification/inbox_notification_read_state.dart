@@ -10,24 +10,14 @@ import 'inbox_notification.dart';
 extension InboxNotificationReadState on InboxNotification {
   /// This entry with its read state set to [readAt] (null = unread).
   ///
-  /// The generated `copyWith` skips null arguments by design, so
-  /// `copyWith(readAt: null)` cannot clear a stamp — this rebuilds the
-  /// entry field-by-field instead, which is why it lives here rather than
-  /// being spelled out at each call site.
+  /// The generated `copyWith` distinguishes "argument omitted" from
+  /// "explicit null" with a sentinel default, so `copyWith(readAt: null)`
+  /// really clears the stamp. This wrapper keeps that one call site shared
+  /// by the inbox engine, its stores and every app plugging its own
+  /// `NotificationInboxStore`.
   InboxNotification copyWithReadAt(int? readAt) {
     if (readAt == this.readAt) return this;
-    return InboxNotification.fromTrusted(
-      id: id,
-      title: title,
-      body: body,
-      subtitle: subtitle,
-      category: category,
-      deeplink: deeplink,
-      payload: payload,
-      importance: importance,
-      receivedAt: receivedAt,
-      readAt: readAt,
-    );
+    return copyWith(readAt: readAt);
   }
 
   /// This entry marked read at [readAt], or unchanged when already read.
