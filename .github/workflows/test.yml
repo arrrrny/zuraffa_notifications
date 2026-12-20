@@ -128,14 +128,17 @@ jobs:
           flutter pub get
 
       # An unresolved `default_package` is only a WARNING during plugin
-      # resolution, so a regression would merge silently. Fail on it.
+      # resolution, so a regression would merge silently. Fail on it — scoped
+      # to THIS repo's federated family: a warning naming another package
+      # (zuraffa_permissions' android/ios implementations are not in the
+      # example app's dependency graph) is that package's business, not ours.
       - name: endorsed default packages resolve
         working-directory: example
         run: |
           out="$(flutter pub get 2>&1)"
           printf '%s\n' "$out"
-          if printf '%s\n' "$out" | grep -q 'as the default plugin, but'; then
-            echo '::error::a default_package did not resolve to a plugin package'
+          if printf '%s\n' "$out" | grep -Eq '^Package zuraffa_notifications(_[a-z0-9]+)?:[a-z0-9_]+ references '; then
+            echo '::error::a zuraffa_notifications default_package did not resolve to a plugin package'
             exit 1
           fi
 
