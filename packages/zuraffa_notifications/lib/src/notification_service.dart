@@ -4,6 +4,7 @@ import 'package:zuraffa_permissions/zuraffa_permissions.dart';
 
 import 'data/inbox/notification_inbox_service.dart';
 import 'data/permission/in_memory_notification_adapter.dart';
+import 'platform/messenger_install.dart';
 
 export 'data/engagement/notification_engagement_reporter.dart';
 export 'data/inbox/notification_inbox_service.dart';
@@ -43,7 +44,9 @@ class NotificationService {
     PermissionService? permissions,
     this.inbox,
   }) : port = port ?? defaultNotificationPort(),
-       permissions = permissions ?? PermissionService();
+       permissions = permissions ?? PermissionService() {
+    installNotificationMessenger();
+  }
 
   /// Requests the notification permission if undetermined; returns
   /// whether notifications may be shown. Permanently-denied answers
@@ -65,13 +68,13 @@ class NotificationService {
     required String id,
     required String title,
     required String body,
-    required ZfaContext context,
     String? subtitle,
     String? category,
     String? deeplink,
     Map<String, Object?> payload = const {},
     NotificationImportance importance = NotificationImportance.default_,
     List<NotificationAction> actions = const [],
+    required ZfaContext context,
   }) async {
     final permitted = await ensurePermission(context);
     if (permitted.isErr) return Result.err(permitted.errorOrNull!);
@@ -96,7 +99,10 @@ class NotificationService {
     );
     final shown = await port.show(notification, context);
     if (shown.isErr) return shown;
-    await inbox?.ingest(notification);
+    final ingested = await inbox?.ingest(notification, context: context);
+    if (ingested != null && ingested.isErr) {
+      return Err<void, AppFailure>(ingested.errorOrNull!);
+    }
     return const Ok<void, AppFailure>(null);
   }
 
@@ -110,13 +116,13 @@ class NotificationService {
     required String title,
     required String body,
     required int scheduledAt,
-    required ZfaContext context,
     String? subtitle,
     String? category,
     String? deeplink,
     Map<String, Object?> payload = const {},
     NotificationImportance importance = NotificationImportance.default_,
     List<NotificationAction> actions = const [],
+    required ZfaContext context,
   }) async {
     final permitted = await ensurePermission(context);
     if (permitted.isErr) return Result.err(permitted.errorOrNull!);
@@ -166,14 +172,21 @@ class NotificationService {
   /// resync the badge, report engagement) and returns the deeplink the
   /// app should navigate to. Returns null without an inbox or when the
   /// notification is unknown.
-  Future<String?> handleTap(NotificationInteraction interaction) async =>
-      inbox?.handleTap(interaction);
+  Future<Result<String?, AppFailure>> handleTap(
+    NotificationInteraction interaction,
+    ZfaContext context,
+  ) async {
+    final target = inbox;
+    if (target == null) return const Ok<String?, AppFailure>(null);
+    return target.handleTap(interaction, context);
+  }
 }
 
 /// The default [NotificationPort] when the caller injects none: the
 /// platform package's real adapter if one registered, otherwise a fresh
 /// in-memory default.
 NotificationPort defaultNotificationPort() {
+  installNotificationMessenger();
   final port = platformNotificationPorts.port;
   return port is UnregisteredNotificationPort
       ? InMemoryNotificationAdapter()

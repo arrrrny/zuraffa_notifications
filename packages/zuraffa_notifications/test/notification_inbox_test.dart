@@ -46,7 +46,7 @@ void main() {
       () async {
         final inbox = NotificationInboxService();
 
-        await inbox.ingest(
+        (await inbox.ingest(
           const PendingNotification(
             id: 'n1',
             title: 'First',
@@ -54,8 +54,9 @@ void main() {
             deeplink: 'app://a',
           ),
           receivedAt: 1000,
-        );
-        await inbox.ingest(
+          context: context,
+        )).unwrapped;
+        (await inbox.ingest(
           const PendingNotification(
             id: 'n2',
             title: 'Second',
@@ -63,9 +64,10 @@ void main() {
             deeplink: 'app://b',
           ),
           receivedAt: 2000,
-        );
+          context: context,
+        )).unwrapped;
 
-        final list = await inbox.list();
+        final list = (await inbox.list(context: context)).unwrapped;
         expect(list, hasLength(2), reason: 'notifications accumulate');
         expect(list.first.id, 'n2', reason: 'newest first for the profile tab');
         expect(list.last.id, 'n1');
@@ -74,44 +76,55 @@ void main() {
           'app://a',
           reason: 'deeplinks are preserved',
         );
-        expect(await inbox.unreadCount(), 2, reason: 'delivered starts unread');
+        expect(
+          (await inbox.unreadCount(context)).unwrapped,
+          2,
+          reason: 'delivered starts unread',
+        );
       },
     );
 
     test('same id re-ingest replaces content and resets to unread', () async {
       final inbox = NotificationInboxService();
 
-      await inbox.ingest(
+      (await inbox.ingest(
         const PendingNotification(id: 'n1', title: 'Old', body: 'b'),
         receivedAt: 1000,
-      );
-      await inbox.markRead('n1');
-      await inbox.ingest(
+        context: context,
+      )).unwrapped;
+      (await inbox.markRead('n1', context)).unwrapped;
+      (await inbox.ingest(
         const PendingNotification(id: 'n1', title: 'New', body: 'b'),
         receivedAt: 2000,
-      );
+        context: context,
+      )).unwrapped;
 
-      final list = await inbox.list();
+      final list = (await inbox.list(context: context)).unwrapped;
       expect(list, hasLength(1), reason: 'one entry per notification id');
       expect(list.single.title, 'New');
       expect(list.single.readAt, isNull, reason: 'fresh delivery is unread');
-      expect(await inbox.unreadCount(), 1);
+      expect((await inbox.unreadCount(context)).unwrapped, 1);
     });
 
     test('unreadOnly filter lists only unread entries', () async {
       final inbox = NotificationInboxService();
 
-      await inbox.ingest(
+      (await inbox.ingest(
         const PendingNotification(id: 'a', title: 'A', body: 'b'),
         receivedAt: 1000,
-      );
-      await inbox.ingest(
+        context: context,
+      )).unwrapped;
+      (await inbox.ingest(
         const PendingNotification(id: 'b', title: 'B', body: 'b'),
         receivedAt: 2000,
-      );
-      await inbox.markRead('a');
+        context: context,
+      )).unwrapped;
+      (await inbox.markRead('a', context)).unwrapped;
 
-      final unread = await inbox.list(unreadOnly: true);
+      final unread = (await inbox.list(
+        filter: InboxListFilter.unread,
+        context: context,
+      )).unwrapped;
       expect(unread, hasLength(1));
       expect(unread.single.id, 'b');
     });
@@ -124,42 +137,45 @@ void main() {
         final port = InMemoryNotificationAdapter();
         final inbox = NotificationInboxService(port: port);
 
-        await inbox.ingest(
+        (await inbox.ingest(
           const PendingNotification(id: 'n1', title: 't', body: 'b'),
           receivedAt: 1000,
-        );
-        await inbox.ingest(
+          context: context,
+        )).unwrapped;
+        (await inbox.ingest(
           const PendingNotification(id: 'n2', title: 't', body: 'b'),
           receivedAt: 2000,
-        );
+          context: context,
+        )).unwrapped;
         expect(port.badgeCount, 2, reason: 'badge tracks the unread count');
 
-        final entry = await inbox.markRead('n1');
+        final entry = (await inbox.markRead('n1', context)).unwrapped;
         expect(entry, isNotNull);
         expect(entry!.readAt, isNotNull);
-        expect(await inbox.unreadCount(), 1);
+        expect((await inbox.unreadCount(context)).unwrapped, 1);
         expect(port.badgeCount, 1, reason: 'badge follows the read');
       },
     );
 
     test('markRead of an unknown id returns null', () async {
       final inbox = NotificationInboxService();
-      expect(await inbox.markRead('missing'), isNull);
+      expect((await inbox.markRead('missing', context)).unwrapped, isNull);
     });
 
     test('markUnread flips an entry back and resyncs the badge', () async {
       final port = InMemoryNotificationAdapter();
       final inbox = NotificationInboxService(port: port);
 
-      await inbox.ingest(
+      (await inbox.ingest(
         const PendingNotification(id: 'n1', title: 't', body: 'b'),
         receivedAt: 1000,
-      );
-      await inbox.markRead('n1');
+        context: context,
+      )).unwrapped;
+      (await inbox.markRead('n1', context)).unwrapped;
       expect(port.badgeCount, 0);
 
-      await inbox.markUnread('n1');
-      expect(await inbox.unreadCount(), 1);
+      (await inbox.markUnread('n1', context)).unwrapped;
+      expect((await inbox.unreadCount(context)).unwrapped, 1);
       expect(port.badgeCount, 1);
     });
 
@@ -167,17 +183,19 @@ void main() {
       final port = InMemoryNotificationAdapter();
       final inbox = NotificationInboxService(port: port);
 
-      await inbox.ingest(
+      (await inbox.ingest(
         const PendingNotification(id: 'a', title: 't', body: 'b'),
         receivedAt: 1000,
-      );
-      await inbox.ingest(
+        context: context,
+      )).unwrapped;
+      (await inbox.ingest(
         const PendingNotification(id: 'b', title: 't', body: 'b'),
         receivedAt: 2000,
-      );
+        context: context,
+      )).unwrapped;
 
-      expect(await inbox.markAllRead(), 2);
-      expect(await inbox.unreadCount(), 0);
+      expect((await inbox.markAllRead(context)).unwrapped, 2);
+      expect((await inbox.unreadCount(context)).unwrapped, 0);
       expect(port.badgeCount, 0);
     });
   });
@@ -187,36 +205,47 @@ void main() {
       final port = InMemoryNotificationAdapter();
       final inbox = NotificationInboxService(port: port);
 
-      await inbox.ingest(
+      (await inbox.ingest(
         const PendingNotification(id: 'a', title: 't', body: 'b'),
         receivedAt: 1000,
-      );
-      await inbox.ingest(
+        context: context,
+      )).unwrapped;
+      (await inbox.ingest(
         const PendingNotification(id: 'b', title: 't', body: 'b'),
         receivedAt: 2000,
-      );
+        context: context,
+      )).unwrapped;
 
-      expect(await inbox.delete('a'), isTrue);
-      expect((await inbox.list()).map((e) => e.id), ['b']);
+      expect((await inbox.delete('a', context)).unwrapped, isTrue);
+      expect(
+        ((await inbox.list(context: context)).unwrapped).map((e) => e.id),
+        ['b'],
+      );
       expect(port.badgeCount, 1);
-      expect(await inbox.delete('a'), isFalse, reason: 'already gone');
+      expect(
+        (await inbox.delete('a', context)).unwrapped,
+        isFalse,
+        reason: 'already gone',
+      );
     });
 
     test('deleteAll clears the inbox and zeroes the badge', () async {
       final port = InMemoryNotificationAdapter();
       final inbox = NotificationInboxService(port: port);
 
-      await inbox.ingest(
+      (await inbox.ingest(
         const PendingNotification(id: 'a', title: 't', body: 'b'),
         receivedAt: 1000,
-      );
-      await inbox.ingest(
+        context: context,
+      )).unwrapped;
+      (await inbox.ingest(
         const PendingNotification(id: 'b', title: 't', body: 'b'),
         receivedAt: 2000,
-      );
+        context: context,
+      )).unwrapped;
 
-      expect(await inbox.deleteAll(), 2);
-      expect(await inbox.list(), isEmpty);
+      expect((await inbox.deleteAll(context)).unwrapped, 2);
+      expect((await inbox.list(context: context)).unwrapped, isEmpty);
       expect(port.badgeCount, 0);
     });
   });
@@ -230,7 +259,7 @@ void main() {
         port: port,
         engagement: _RecordingReporter(events),
       );
-      await inbox.ingest(
+      (await inbox.ingest(
         const PendingNotification(
           id: 'n1',
           title: 'Order shipped',
@@ -239,18 +268,24 @@ void main() {
           payload: {'orderId': 42},
         ),
         receivedAt: 1000,
-      );
+        context: context,
+      )).unwrapped;
 
-      final deeplink = await inbox.handleTap(
+      final deeplink = (await inbox.handleTap(
         const NotificationInteraction(
           notificationId: 'n1',
           actionId: 'default',
           timestamp: 5000,
         ),
-      );
+        context,
+      )).unwrapped;
 
       expect(deeplink, 'app://orders/42', reason: 'the app navigates here');
-      expect(await inbox.unreadCount(), 0, reason: 'a tap reads the entry');
+      expect(
+        (await inbox.unreadCount(context)).unwrapped,
+        0,
+        reason: 'a tap reads the entry',
+      );
       expect(port.badgeCount, 0, reason: 'the OS count follows the click');
       expect(events, hasLength(1));
       expect(events.single.notificationId, 'n1');
@@ -266,13 +301,14 @@ void main() {
         engagement: _RecordingReporter(events),
       );
 
-      final deeplink = await inbox.handleTap(
+      final deeplink = (await inbox.handleTap(
         const NotificationInteraction(
           notificationId: 'ghost',
           actionId: 'default',
           timestamp: 1,
         ),
-      );
+        context,
+      )).unwrapped;
 
       expect(deeplink, isNull);
       expect(events, isEmpty);
@@ -285,7 +321,7 @@ void main() {
         final inbox = NotificationInboxService(
           engagement: _RecordingReporter(events),
         );
-        await inbox.ingest(
+        (await inbox.ingest(
           const PendingNotification(
             id: 'n1',
             title: 't',
@@ -293,18 +329,24 @@ void main() {
             deeplink: 'app://x',
           ),
           receivedAt: 1000,
-        );
+          context: context,
+        )).unwrapped;
 
-        final deeplink = await inbox.handleTap(
+        final deeplink = (await inbox.handleTap(
           const NotificationInteraction(
             notificationId: 'n1',
             actionId: 'snooze',
             timestamp: 5000,
           ),
-        );
+          context,
+        )).unwrapped;
 
         expect(deeplink, 'app://x', reason: 'a deliberate tap navigates');
-        expect(await inbox.unreadCount(), 0, reason: 'the entry is read');
+        expect(
+          (await inbox.unreadCount(context)).unwrapped,
+          0,
+          reason: 'the entry is read',
+        );
         expect(
           events,
           isEmpty,
@@ -315,7 +357,7 @@ void main() {
 
     test('deeplinkFor looks the link up without touching read state', () async {
       final inbox = NotificationInboxService();
-      await inbox.ingest(
+      (await inbox.ingest(
         const PendingNotification(
           id: 'n1',
           title: 't',
@@ -323,17 +365,22 @@ void main() {
           deeplink: 'app://x',
         ),
         receivedAt: 1000,
-      );
+        context: context,
+      )).unwrapped;
 
-      expect(await inbox.deeplinkFor('n1'), 'app://x');
-      expect(await inbox.unreadCount(), 1, reason: 'no read side effect');
+      expect((await inbox.deeplinkFor('n1', context)).unwrapped, 'app://x');
+      expect(
+        (await inbox.unreadCount(context)).unwrapped,
+        1,
+        reason: 'no read side effect',
+      );
     });
 
     test(
       'an engagement reporter failure never breaks the navigation',
       () async {
         final inbox = NotificationInboxService(engagement: _FailingReporter());
-        await inbox.ingest(
+        (await inbox.ingest(
           const PendingNotification(
             id: 'n1',
             title: 't',
@@ -341,15 +388,17 @@ void main() {
             deeplink: 'app://x',
           ),
           receivedAt: 1000,
-        );
+          context: context,
+        )).unwrapped;
 
-        final deeplink = await inbox.handleTap(
+        final deeplink = (await inbox.handleTap(
           const NotificationInteraction(
             notificationId: 'n1',
             actionId: 'default',
             timestamp: 1,
           ),
-        );
+          context,
+        )).unwrapped;
 
         expect(deeplink, 'app://x');
         expect(inbox.engagementFailures, 1, reason: 'the failure is visible');
@@ -366,7 +415,7 @@ void main() {
       final first = NotificationInboxService(
         store: FileNotificationInboxStore(path),
       );
-      await first.ingest(
+      (await first.ingest(
         const PendingNotification(
           id: 'n1',
           title: 'Persisted',
@@ -375,24 +424,26 @@ void main() {
           payload: {'orderId': 7},
         ),
         receivedAt: 1000,
-      );
-      await first.ingest(
+        context: context,
+      )).unwrapped;
+      (await first.ingest(
         const PendingNotification(id: 'n2', title: 't', body: 'b'),
         receivedAt: 2000,
-      );
-      await first.markRead('n2');
+        context: context,
+      )).unwrapped;
+      (await first.markRead('n2', context)).unwrapped;
 
       // A "restart": a brand-new service over the same file.
       final second = NotificationInboxService(
         store: FileNotificationInboxStore(path),
       );
-      final list = await second.list();
+      final list = (await second.list(context: context)).unwrapped;
       expect(list, hasLength(2));
       expect(list.first.id, 'n2');
       expect(list.first.readAt, isNotNull, reason: 'read state survives');
       expect(list.last.deeplink, 'app://orders/7');
       expect(list.last.payload, {'orderId': 7});
-      expect(await second.unreadCount(), 1);
+      expect((await second.unreadCount(context)).unwrapped, 1);
     });
 
     test('a corrupt file recovers to empty instead of poisoning ops', () async {
@@ -405,13 +456,22 @@ void main() {
       final inbox = NotificationInboxService(
         store: FileNotificationInboxStore(path),
       );
-      expect(await inbox.list(), isEmpty, reason: 'corrupt = start over');
+      expect(
+        (await inbox.list(context: context)).unwrapped,
+        isEmpty,
+        reason: 'corrupt = start over',
+      );
 
-      await inbox.ingest(
+      (await inbox.ingest(
         const PendingNotification(id: 'fresh', title: 't', body: 'b'),
         receivedAt: 1000,
+        context: context,
+      )).unwrapped;
+      expect(
+        (await inbox.unreadCount(context)).unwrapped,
+        1,
+        reason: 'ops work again',
       );
-      expect(await inbox.unreadCount(), 1, reason: 'ops work again');
     });
 
     test('markAllRead flips the whole batch and persists once', () async {
@@ -422,24 +482,28 @@ void main() {
       final inbox = NotificationInboxService(
         store: FileNotificationInboxStore(path),
       );
-      await inbox.ingest(
+      (await inbox.ingest(
         const PendingNotification(id: 'a', title: 't', body: 'b'),
         receivedAt: 1000,
-      );
-      await inbox.ingest(
+        context: context,
+      )).unwrapped;
+      (await inbox.ingest(
         const PendingNotification(id: 'b', title: 't', body: 'b'),
         receivedAt: 2000,
-      );
+        context: context,
+      )).unwrapped;
 
-      expect(await inbox.markAllRead(), 2);
-      expect(await inbox.unreadCount(), 0);
+      expect((await inbox.markAllRead(context)).unwrapped, 2);
+      expect((await inbox.unreadCount(context)).unwrapped, 0);
 
       // A "restart": one write carried the whole batch.
       final reopened = NotificationInboxService(
         store: FileNotificationInboxStore(path),
       );
       expect(
-        (await reopened.list()).where((e) => e.readAt == null),
+        ((await reopened.list(
+          context: context,
+        )).unwrapped).where((e) => e.readAt == null),
         isEmpty,
         reason: 'the single batch write persisted every flip',
       );
@@ -495,18 +559,18 @@ void main() {
         final inbox = NotificationInboxService(
           store: FileNotificationInboxStore(path),
         );
-        final entries = await inbox.list();
+        final entries = (await inbox.list(context: context)).unwrapped;
         expect(entries, hasLength(1), reason: 'the v7 entry decodes');
         expect(entries.single.id, 'legacy');
         expect(entries.single.importance, NotificationImportance.default_);
 
         // The next write must keep it (the old decode dropped it, then
         // persisted the loss).
-        await inbox.markAllRead();
+        (await inbox.markAllRead(context)).unwrapped;
         final reopened = NotificationInboxService(
           store: FileNotificationInboxStore(path),
         );
-        final after = await reopened.list();
+        final after = (await reopened.list(context: context)).unwrapped;
         expect(after, hasLength(1), reason: 'the upgrade did not erase it');
         expect(after.single.id, 'legacy');
         expect(after.single.readAt, isNotNull);
@@ -698,11 +762,11 @@ void main() {
         context: context,
       );
 
-      final list = await inbox.list();
+      final list = (await inbox.list(context: context)).unwrapped;
       expect(list, hasLength(1));
       expect(list.single.id, 'welcome');
       expect(list.single.deeplink, 'app://home');
-      expect(await inbox.unreadCount(), 1);
+      expect((await inbox.unreadCount(context)).unwrapped, 1);
     });
 
     test('showScheduled does not ingest at schedule time — the inbox '
@@ -728,7 +792,11 @@ void main() {
       );
 
       expect(scheduled.isOk, isTrue);
-      expect(await inbox.list(), isEmpty, reason: 'not delivered yet');
+      expect(
+        (await inbox.list(context: context)).unwrapped,
+        isEmpty,
+        reason: 'not delivered yet',
+      );
       expect(port.badgeCount, 0, reason: 'the badge never leads delivery');
       expect((await service.pending(context)).valueOrNull, hasLength(1));
     });
@@ -749,16 +817,17 @@ void main() {
         context: context,
       );
 
-      final deeplink = await service.handleTap(
+      final deeplink = (await service.handleTap(
         const NotificationInteraction(
           notificationId: 'n1',
           actionId: 'default',
           timestamp: 10,
         ),
-      );
+        context,
+      )).unwrapped;
 
       expect(deeplink, 'app://x');
-      expect(await inbox.unreadCount(), 0);
+      expect((await inbox.unreadCount(context)).unwrapped, 0);
     });
   });
 
@@ -769,12 +838,12 @@ void main() {
       final port = InMemoryNotificationAdapter();
       final inbox = NotificationInboxService(port: port);
 
-      final result = await inbox.reconcile([
+      final result = (await inbox.reconcile([
         _remote('n1', receivedAt: 1000, deeplink: 'app://a'),
         _remote('n2', receivedAt: 2000),
-      ]);
+      ], context: context)).unwrapped;
 
-      final list = await inbox.list();
+      final list = (await inbox.list(context: context)).unwrapped;
       expect(result.added, 2);
       expect(result.addedUnread, 2);
       expect(result.removed, 0);
@@ -785,7 +854,7 @@ void main() {
         'app://a',
         reason: 'deeplinks survive',
       );
-      expect(await inbox.unreadCount(), 2);
+      expect((await inbox.unreadCount(context)).unwrapped, 2);
       expect(port.badgeCount, 2);
     });
 
@@ -793,21 +862,22 @@ void main() {
       final port = InMemoryNotificationAdapter();
       final inbox = NotificationInboxService(port: port);
 
-      await inbox.ingest(
+      (await inbox.ingest(
         const PendingNotification(id: 'n1', title: 't', body: 'b'),
         receivedAt: 1000,
-      );
-      await inbox.markRead('n1');
+        context: context,
+      )).unwrapped;
+      (await inbox.markRead('n1', context)).unwrapped;
       expect(port.badgeCount, 0);
 
       // The server still has it unread (read locally, not yet reported).
-      final result = await inbox.reconcile([
+      final result = (await inbox.reconcile([
         _remote('n1', receivedAt: 1000, readAt: null),
-      ]);
+      ], context: context)).unwrapped;
 
-      final entry = (await inbox.list()).single;
+      final entry = ((await inbox.list(context: context)).unwrapped).single;
       expect(entry.readAt, isNotNull, reason: 'a read entry stays read');
-      expect(await inbox.unreadCount(), 0);
+      expect((await inbox.unreadCount(context)).unwrapped, 0);
       expect(port.badgeCount, 0, reason: 'the badge must not re-inflate');
       expect(result.markedRead, 0);
       expect(result.added, 0);
@@ -819,20 +889,21 @@ void main() {
         final port = InMemoryNotificationAdapter();
         final inbox = NotificationInboxService(port: port);
 
-        await inbox.ingest(
+        (await inbox.ingest(
           const PendingNotification(id: 'n1', title: 't', body: 'b'),
           receivedAt: 1000,
-        );
-        expect(await inbox.unreadCount(), 1);
+          context: context,
+        )).unwrapped;
+        expect((await inbox.unreadCount(context)).unwrapped, 1);
 
-        final result = await inbox.reconcile([
+        final result = (await inbox.reconcile([
           _remote('n1', receivedAt: 1000, readAt: 5000),
-        ]);
+        ], context: context)).unwrapped;
 
-        final entry = (await inbox.list()).single;
+        final entry = ((await inbox.list(context: context)).unwrapped).single;
         expect(entry.readAt, 5000, reason: 'the remote read state is applied');
         expect(result.markedRead, 1);
-        expect(await inbox.unreadCount(), 0);
+        expect((await inbox.unreadCount(context)).unwrapped, 0);
         expect(port.badgeCount, 0);
       },
     );
@@ -840,7 +911,7 @@ void main() {
     test('applies changed remote content but keeps local read state', () async {
       final inbox = NotificationInboxService();
 
-      await inbox.ingest(
+      (await inbox.ingest(
         const PendingNotification(
           id: 'n1',
           title: 'Old title',
@@ -848,10 +919,11 @@ void main() {
           deeplink: 'app://old',
         ),
         receivedAt: 1000,
-      );
-      await inbox.markRead('n1');
+        context: context,
+      )).unwrapped;
+      (await inbox.markRead('n1', context)).unwrapped;
 
-      final result = await inbox.reconcile([
+      final result = (await inbox.reconcile([
         _remote(
           'n1',
           receivedAt: 1000,
@@ -859,9 +931,9 @@ void main() {
           body: 'new body',
           deeplink: 'app://new',
         ),
-      ]);
+      ], context: context)).unwrapped;
 
-      final entry = (await inbox.list()).single;
+      final entry = ((await inbox.list(context: context)).unwrapped).single;
       expect(entry.title, 'New title', reason: 'remote content is canonical');
       expect(entry.body, 'new body');
       expect(entry.deeplink, 'app://new');
@@ -879,8 +951,14 @@ void main() {
           _remote('n2', receivedAt: 2000, readAt: 3000),
         ];
 
-        final first = await inbox.reconcile(remote);
-        final second = await inbox.reconcile(remote);
+        final first = (await inbox.reconcile(
+          remote,
+          context: context,
+        )).unwrapped;
+        final second = (await inbox.reconcile(
+          remote,
+          context: context,
+        )).unwrapped;
 
         expect(first.added, 2);
         expect(second.added, 0);
@@ -888,24 +966,27 @@ void main() {
         expect(second.markedRead, 0);
         expect(second.removed, 0);
         expect(second.isEmpty, isTrue, reason: 'the sync converged');
-        expect(await inbox.unreadCount(), 1);
+        expect((await inbox.unreadCount(context)).unwrapped, 1);
       },
     );
 
     test('never deletes a local-only entry by absence', () async {
       final inbox = NotificationInboxService();
 
-      await inbox.ingest(
+      (await inbox.ingest(
         const PendingNotification(id: 'local-only', title: 't', body: 'b'),
         receivedAt: 500,
-      );
+        context: context,
+      )).unwrapped;
 
       // The remote page only carries n1 — a paged sync must not nuke the
       // older local history that simply did not fit on this page.
-      await inbox.reconcile([_remote('n1', receivedAt: 1000)]);
+      (await inbox.reconcile([
+        _remote('n1', receivedAt: 1000),
+      ], context: context)).unwrapped;
 
       expect(
-        (await inbox.list()).map((e) => e.id),
+        ((await inbox.list(context: context)).unwrapped).map((e) => e.id),
         contains('local-only'),
         reason: 'absence from a remote page is not a tombstone',
       );
@@ -915,16 +996,23 @@ void main() {
       final port = InMemoryNotificationAdapter();
       final inbox = NotificationInboxService(port: port);
 
-      await inbox.reconcile([
+      (await inbox.reconcile([
         _remote('n1', receivedAt: 1000),
         _remote('n2', receivedAt: 2000),
-      ]);
+      ], context: context)).unwrapped;
       expect(port.badgeCount, 2);
 
-      final result = await inbox.reconcile(const [], removedIds: ['n1']);
+      final result = (await inbox.reconcile(
+        const [],
+        removedIds: ['n1'],
+        context: context,
+      )).unwrapped;
 
       expect(result.removed, 1);
-      expect((await inbox.list()).map((e) => e.id), ['n2']);
+      expect(
+        ((await inbox.list(context: context)).unwrapped).map((e) => e.id),
+        ['n2'],
+      );
       expect(port.badgeCount, 1);
     });
 
@@ -932,29 +1020,35 @@ void main() {
       final inbox = NotificationInboxService();
 
       // Arrives locally now, but the server sent it yesterday.
-      await inbox.ingest(
+      (await inbox.ingest(
         const PendingNotification(id: 'old', title: 't', body: 'b'),
         receivedAt: 9_000_000,
+        context: context,
+      )).unwrapped;
+
+      (await inbox.reconcile([
+        _remote('new', receivedAt: 1000),
+      ], context: context)).unwrapped;
+
+      expect(
+        ((await inbox.list(context: context)).unwrapped).map((e) => e.id),
+        ['old', 'new'],
+        reason: 'a local-only entry keeps its own arrival time',
       );
-
-      await inbox.reconcile([_remote('new', receivedAt: 1000)]);
-
-      expect((await inbox.list()).map((e) => e.id), [
-        'old',
-        'new',
-      ], reason: 'a local-only entry keeps its own arrival time');
     });
 
     test('adjusts monotonic readAt when both copies are read', () async {
       final inbox = NotificationInboxService();
 
-      await inbox.reconcile([_remote('n1', receivedAt: 1000, readAt: 5000)]);
+      (await inbox.reconcile([
+        _remote('n1', receivedAt: 1000, readAt: 5000),
+      ], context: context)).unwrapped;
 
-      final result = await inbox.reconcile([
+      final result = (await inbox.reconcile([
         _remote('n1', receivedAt: 1000, readAt: 3000),
-      ]);
+      ], context: context)).unwrapped;
 
-      final entry = (await inbox.list()).single;
+      final entry = ((await inbox.list(context: context)).unwrapped).single;
       expect(
         entry.readAt,
         3000,
@@ -972,22 +1066,22 @@ void main() {
       final first = NotificationInboxService(
         store: FileNotificationInboxStore(path),
       );
-      await first.reconcile([
+      (await first.reconcile([
         _remote('n1', receivedAt: 1000),
         _remote('n2', receivedAt: 2000, readAt: 3000),
-      ]);
+      ], context: context)).unwrapped;
 
       // A brand-new service over the same file = the next app start.
       final second = NotificationInboxService(
         store: FileNotificationInboxStore(path),
       );
-      final result = await second.reconcile([
+      final result = (await second.reconcile([
         _remote('n1', receivedAt: 1000),
         _remote('n2', receivedAt: 2000, readAt: 3000),
-      ]);
+      ], context: context)).unwrapped;
 
       expect(result.isEmpty, isTrue, reason: 'a restart must not re-add');
-      expect(await second.unreadCount(), 1);
+      expect((await second.unreadCount(context)).unwrapped, 1);
     });
   });
 }
@@ -1032,4 +1126,10 @@ class _ThrowingReporter implements NotificationEngagementReporter {
   Future<bool> report(NotificationEngagementEvent event) async {
     throw StateError('network down');
   }
+}
+
+extension _UnwrapResult<T> on Result<T, AppFailure> {
+  /// The success value, or a thrown error carrying the typed failure.
+  T get unwrapped =>
+      fold((value) => value, (failure) => throw StateError('$failure'));
 }

@@ -30,7 +30,7 @@ jobs:
       - name: flutter pub get (workspace root)
         run: flutter pub get
       - name: dart format (set-exit-if-changed)
-        run: dart format --output=none --set-exit-if-changed lib test packages
+        run: dart format --output=none --set-exit-if-changed test packages
 
   api:
     name: api.txt golden
@@ -43,8 +43,16 @@ jobs:
           cache: true
       - name: flutter pub get (workspace root)
         run: flutter pub get
-      - name: api_summary --check
-        run: dart run api_summary --check
+      - name: api_summary --check (every committed golden)
+        run: |
+          set -e
+          for member in packages/*/; do
+            if [ -f "$member/api.txt" ]; then
+              echo "::group::$member"
+              dart run api_summary --check -p "${member%/}"
+              echo "::endgroup::"
+            fi
+          done
 
   member:
     name: ${{ matrix.member }} (${{ matrix.tool }})
@@ -54,7 +62,7 @@ jobs:
       matrix:
         include:
           - member: zuraffa_notifications
-            path: .
+            path: packages/zuraffa_notifications
             tool: dart
           - member: zuraffa_notifications_platform_interface
             path: packages/zuraffa_notifications_platform_interface
@@ -107,7 +115,7 @@ jobs:
           cat > pubspec_overrides.yaml <<'YAML'
           dependency_overrides:
             zuraffa_notifications:
-              path: ..
+              path: ../packages/zuraffa_notifications
             zuraffa_notifications_platform_interface:
               path: ../packages/zuraffa_notifications_platform_interface
             zuraffa_notifications_android:
@@ -158,7 +166,7 @@ jobs:
           cat > pubspec_overrides.yaml <<'YAML'
           dependency_overrides:
             zuraffa_notifications:
-              path: ..
+              path: ../packages/zuraffa_notifications
             zuraffa_notifications_platform_interface:
               path: ../packages/zuraffa_notifications_platform_interface
             zuraffa_notifications_android:
@@ -189,7 +197,7 @@ jobs:
           cat > pubspec_overrides.yaml <<'YAML'
           dependency_overrides:
             zuraffa_notifications:
-              path: ..
+              path: ../packages/zuraffa_notifications
             zuraffa_notifications_platform_interface:
               path: ../packages/zuraffa_notifications_platform_interface
             zuraffa_notifications_android:

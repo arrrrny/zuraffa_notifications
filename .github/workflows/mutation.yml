@@ -1,14 +1,15 @@
 name: mutation
 
-# The 100% mutation gate is too expensive for every PR: it sweeps a file at a
-# time and reruns the suite per mutant. It runs post-merge and on demand,
-# sharded, and grades each shard's report with `zuraffa_mutation_gate`.
+# The 100% mutation gate is too expensive for every PR: the reusable caller
+# sweeps only the changed files (`mode: diff`) with auto-scoped hand-written
+# sources across the federated workspace. It runs on demand.
 permissions:
   contents: read
 
-# Parked on workflow_dispatch (plus the manual shard input): this repo is
-# private and GitHub Actions is billing-blocked on our private repos. Run the
-# gate locally with ./scripts/mutation_gate.sh.
+# Parked on workflow_dispatch: this repo is private and GitHub Actions is
+# billing-blocked on our private repos, so an active trigger only adds a
+# permanently-red check to every PR. Run the same gate locally with
+# ./scripts/local_ci.sh.
 on:
   workflow_dispatch:
 
@@ -18,20 +19,10 @@ concurrency:
 
 jobs:
   mutation:
-    name: mutation gate (shard ${{ matrix.shard }}/4)
-    runs-on: ubuntu-latest
-    timeout-minutes: 360
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: ['1/4', '2/4', '3/4', '4/4']
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
-        with:
-          channel: stable
-          cache: true
-      - name: flutter pub get (workspace root)
-        run: flutter pub get
-      - name: sweep + grade shard ${{ matrix.shard }}
-        run: ./scripts/mutation_gate.sh --shard ${{ matrix.shard }}
+    name: mutation gate
+    uses: arrrrny/zuraffa_mutation_gate/.github/workflows/reusable-mutation.yml@dc053b07798d06e69983e57ddba59877a86eeeb0
+    with:
+      mode: diff
+      auto-scope: true
+      auto-workspace: true
+      min-kill-rate: 100

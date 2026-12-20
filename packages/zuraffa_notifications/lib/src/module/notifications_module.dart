@@ -29,6 +29,10 @@ class NotificationsModule extends ZfaModule {
        _context = context;
 
   NotificationPort? _port;
+
+  /// Whether [_port] was created by this module rather than injected: only
+  /// an owned port is disposed on [stop].
+  bool _ownsPort = false;
   PermissionService? _permissions;
   NotificationInboxService? _inbox;
 
@@ -71,17 +75,17 @@ class NotificationsModule extends ZfaModule {
     if (_started) return const Ok<void, AppFailure>(null);
 
     _context = context;
-    final port = _port ??= defaultNotificationPort();
+    final port = _ensurePort();
     final permissions = _permissions ??= PermissionService();
-    // A module-created inbox is bound to the context it was built with:
-    // after stop() + start(contextB) it must not forward contextA to its
-    // port calls. An injected inbox is configuration and is kept as-is.
-    if (_inbox == null || (_ownsInbox && _inbox!.context != context)) {
+    // A module-created inbox is state and is rebuilt on start; an injected
+    // inbox is configuration and is kept as-is. The inbox stores no
+    // context: every call carries the caller's, so there is nothing to
+    // rebind when start() runs with a new one.
+    if (_inbox == null) {
       _inbox = NotificationInboxService(
         store: _inboxStore,
         port: port,
         engagement: _engagement,
-        context: context,
       );
       _ownsInbox = true;
     }
@@ -116,6 +120,14 @@ class NotificationsModule extends ZfaModule {
     if (_startedModules.isEmpty) {
       await notificationTapRouters.resetForTesting();
     }
+    // The platform contract is a live native resource: a port this module
+    // created is state and is disposed with the stack (an injected port is
+    // configuration and is kept). A later start builds a fresh one.
+    if (_ownsPort) {
+      await _port?.dispose();
+      _port = null;
+      _ownsPort = false;
+    }
   }
 
   /// Whether [start] completed.
@@ -125,7 +137,16 @@ class NotificationsModule extends ZfaModule {
   ZfaContext get context => _context ??= ZfaContext.root();
 
   /// The notification port (available after [start]).
-  NotificationPort get port => _port ??= defaultNotificationPort();
+  NotificationPort get port => _ensurePort();
+
+  NotificationPort _ensurePort() {
+    final existing = _port;
+    if (existing != null) return existing;
+    final created = defaultNotificationPort();
+    _port = created;
+    _ownsPort = true;
+    return created;
+  }
 
   /// The permission service (available after [start]).
   PermissionService get permissions => _permissions ??= PermissionService();
@@ -138,7 +159,6 @@ class NotificationsModule extends ZfaModule {
       store: _inboxStore,
       port: port,
       engagement: _engagement,
-      context: context,
     );
     _inbox = created;
     _ownsInbox = true;

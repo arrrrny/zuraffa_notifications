@@ -17,6 +17,9 @@ void main() {
   // right one per platform. zuraffa_permissions is not endorsed yet, so its
   // macOS adapter is still registered explicitly.
   ZuraffaPermissionsMacOS.registerWith();
+  // The platform interface is kernel-only: install this Flutter host's
+  // MethodChannel messenger before any channel call.
+  installNotificationMessenger();
   // Wire tap forwarding AFTER the binding is initialized.
   unawaited(ZuraffaNotificationsPlatform.instance.listenForTaps());
   runApp(const NotifExampleApp());
@@ -121,7 +124,8 @@ class _NotifHomeState extends State<NotifHome> {
   }
 
   Future<void> _listPending() async {
-    final pending = (await _notifications.pending(_context)).valueOrNull ?? const [];
+    final pending =
+        (await _notifications.pending(_context)).valueOrNull ?? const [];
     await _updateStatus(
       'Pending: ${pending.length} — ${pending.map((n) => n.id).join(", ")}',
     );
