@@ -1,7 +1,7 @@
 name: zuraffa_notifications_example
 description: Example app for zuraffa_notifications — permission, show, cancel, introspect.
 publish_to: none
-version: 8.0.0-dev.47
+version: 8.0.0-dev.51
 
 environment:
   sdk: ^3.11.0
@@ -22,9 +22,6 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-
-dependency_overrides:
-  xml: 7.1.0
 
 
 
