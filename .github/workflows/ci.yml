@@ -78,4 +78,5 @@ jobs:
         run: >-
           dart test -j 2 test/release test/example_macos_signing_test.dart
           test/unit/macos_identity_cast_test.dart
+          test/unit/ios_spm_manifest_test.dart
           test/unit/test_local_ci_script_test.dart

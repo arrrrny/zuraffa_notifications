@@ -11,7 +11,7 @@ import UIKit
 public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
   private static let channelName = "zuraffa_notifications"
 
-  private static var channel: FlutterMethodChannel?
+  fileprivate static var channel: FlutterMethodChannel?
 
   public static func register(with registrar: FlutterPluginRegistrar) {
     let channel = FlutterMethodChannel(
@@ -366,7 +366,7 @@ public class NotificationTapDelegate: NSObject,
       @escaping (UNNotificationPresentationOptions) -> Void
   ) {
     if let previous = previousDelegate {
-      previous.userNotificationCenter(
+      previous.userNotificationCenter?(
         center, willPresent: notification,
         withCompletionHandler: completionHandler
       )
@@ -387,7 +387,7 @@ public class NotificationTapDelegate: NSObject,
     // A coexisting plugin's delegate (if any) handles the response;
     // the completion handler fires exactly once, through it.
     if let previous = previousDelegate {
-      previous.userNotificationCenter(
+      previous.userNotificationCenter?(
         center, didReceive: response, withCompletionHandler: completionHandler
       )
     } else {
@@ -409,7 +409,7 @@ public class NotificationTapDelegate: NSObject,
       "actionId": actionId,
       "deeplink": content.userInfo["deeplink"] as? String,
     ]
-    if let textResponse = response as? UNTextInputNotificationActionResponse {
+    if let textResponse = response as? UNTextInputNotificationResponse {
       tap["text"] = textResponse.userText
     }
     // Delegate callbacks run on a secondary queue; the channel
