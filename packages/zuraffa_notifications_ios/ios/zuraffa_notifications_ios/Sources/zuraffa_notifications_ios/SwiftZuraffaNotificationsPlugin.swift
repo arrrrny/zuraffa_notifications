@@ -366,11 +366,14 @@ public class NotificationTapDelegate: NSObject,
       @escaping (UNNotificationPresentationOptions) -> Void
   ) {
     if let previous = previousDelegate {
-      previous.userNotificationCenter?(
+      // UNUserNotificationCenterDelegate's methods are @objc optional, so the
+      // witness is an optional function: optional chaining yields nil when the
+      // proxy does not implement it, and this plugin then presents itself.
+      let handled: Void? = previous.userNotificationCenter?(
         center, willPresent: notification,
         withCompletionHandler: completionHandler
       )
-      return
+      if handled != nil { return }
     }
     if #available(iOS 14.0, macOS 11.0, *) {
       completionHandler([.banner, .list, .sound])
@@ -385,11 +388,14 @@ public class NotificationTapDelegate: NSObject,
     withCompletionHandler completionHandler: @escaping () -> Void
   ) {
     // A coexisting plugin's delegate (if any) handles the response;
-    // the completion handler fires exactly once, through it.
-    if let previous = previousDelegate {
+    // the completion handler fires exactly once, through it. Optional
+    // chaining because the delegate method is @objc optional.
+    if let previous = previousDelegate,
       previous.userNotificationCenter?(
         center, didReceive: response, withCompletionHandler: completionHandler
-      )
+      ) != nil
+    {
+      // handled by the proxy
     } else {
       completionHandler()
     }

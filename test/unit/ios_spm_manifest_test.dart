@@ -150,5 +150,32 @@ void main() {
         reason: 'both the willPresent and didReceive proxies forward',
       );
     });
+
+    test('the proxy falls back to the local completion handler', () {
+      expect(
+        source,
+        contains('let handled: Void? = previous.userNotificationCenter?('),
+        reason:
+            'willPresent must capture whether the proxy handled the call: '
+            'optional chaining yields nil when the previous delegate does '
+            'not implement the @objc optional method, and returning anyway '
+            'drops the completion handler',
+      );
+      expect(
+        source,
+        contains('if handled != nil { return }'),
+        reason: 'willPresent presents itself when the proxy did not handle',
+      );
+      expect(
+        source,
+        contains(
+          'center, didReceive: response, withCompletionHandler: '
+          'completionHandler\n      ) != nil',
+        ),
+        reason:
+            'didReceive must only skip the local completion handler when the '
+            'proxy handled the response',
+      );
+    });
   });
 }
