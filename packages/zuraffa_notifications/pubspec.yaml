@@ -1,6 +1,6 @@
 name: zuraffa_notifications
 description: Typed local notifications for the Zuraffa ecosystem.
-version: 8.0.0-dev.51
+version: 8.0.0-dev.58
 resolution: workspace
 homepage: https://zuraffa.com
 repository: https://github.com/arrrrny/zuraffa_notifications
@@ -15,7 +15,7 @@ dependencies:
     sdk: flutter
   http: ^1.2.0
   zorphy_annotation: ^3.9.6
-  zuraffa_core: ^8.0.0-dev.51
+  zuraffa_core: ^8.0.0-dev.58
   zuraffa_notifications_android: ^8.0.0-dev.51
   zuraffa_notifications_ios: ^8.0.0-dev.51
   zuraffa_notifications_macos: ^8.0.0-dev.51
