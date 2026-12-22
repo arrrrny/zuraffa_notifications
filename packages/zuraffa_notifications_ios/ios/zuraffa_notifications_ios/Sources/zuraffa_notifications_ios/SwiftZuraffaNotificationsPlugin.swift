@@ -11,7 +11,7 @@ import UIKit
 public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
   private static let channelName = "zuraffa_notifications"
 
-  private static var channel: FlutterMethodChannel?
+  fileprivate static var channel: FlutterMethodChannel?
 
   public static func register(with registrar: FlutterPluginRegistrar) {
     let channel = FlutterMethodChannel(
@@ -20,7 +20,7 @@ public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
     )
     let instance = ZuraffaNotificationsPlugin()
     registrar.addMethodCallDelegate(instance, channel: channel)
-    channel = channel
+    ZuraffaNotificationsPlugin.channel = channel
 
     // Tap forwarding: the plugin proxies the notification center's
     // delegate so foreground presentation and background taps both
@@ -267,7 +267,7 @@ public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
           identifier: actionId,
           title: title,
           options: options,
-          textButtonTitle: "Send",
+          textInputButtonTitle: "Send",
           textInputPlaceholder: (action["placeholder"] as? String) ?? ""
         )
       }
@@ -284,7 +284,7 @@ public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
       options: []
     )
     center.setNotificationCategories(
-      Array(ZuraffaNotificationsPlugin.registeredCategories.values)
+      Set(ZuraffaNotificationsPlugin.registeredCategories.values)
     )
   }
 
@@ -299,7 +299,7 @@ public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
         forKey: categoryId) != nil
     else { return }
     center.setNotificationCategories(
-      Array(ZuraffaNotificationsPlugin.registeredCategories.values)
+      Set(ZuraffaNotificationsPlugin.registeredCategories.values)
     )
   }
 
@@ -314,7 +314,7 @@ public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
       }
     if ZuraffaNotificationsPlugin.registeredCategories.count != before {
       center.setNotificationCategories(
-        Array(ZuraffaNotificationsPlugin.registeredCategories.values)
+        Set(ZuraffaNotificationsPlugin.registeredCategories.values)
       )
     }
   }
@@ -366,11 +366,14 @@ public class NotificationTapDelegate: NSObject,
       @escaping (UNNotificationPresentationOptions) -> Void
   ) {
     if let previous = previousDelegate {
-      previous.userNotificationCenter(
+      // UNUserNotificationCenterDelegate's methods are @objc optional, so the
+      // witness is an optional function: optional chaining yields nil when the
+      // proxy does not implement it, and this plugin then presents itself.
+      let handled: Void? = previous.userNotificationCenter?(
         center, willPresent: notification,
         withCompletionHandler: completionHandler
       )
-      return
+      if handled != nil { return }
     }
     if #available(iOS 14.0, macOS 11.0, *) {
       completionHandler([.banner, .list, .sound])
@@ -385,11 +388,14 @@ public class NotificationTapDelegate: NSObject,
     withCompletionHandler completionHandler: @escaping () -> Void
   ) {
     // A coexisting plugin's delegate (if any) handles the response;
-    // the completion handler fires exactly once, through it.
-    if let previous = previousDelegate {
-      previous.userNotificationCenter(
+    // the completion handler fires exactly once, through it. Optional
+    // chaining because the delegate method is @objc optional.
+    if let previous = previousDelegate,
+      previous.userNotificationCenter?(
         center, didReceive: response, withCompletionHandler: completionHandler
-      )
+      ) != nil
+    {
+      // handled by the proxy
     } else {
       completionHandler()
     }
@@ -409,7 +415,7 @@ public class NotificationTapDelegate: NSObject,
       "actionId": actionId,
       "deeplink": content.userInfo["deeplink"] as? String,
     ]
-    if let textResponse = response as? UNTextInputNotificationActionResponse {
+    if let textResponse = response as? UNTextInputNotificationResponse {
       tap["text"] = textResponse.userText
     }
     // Delegate callbacks run on a secondary queue; the channel
