@@ -20,7 +20,7 @@ public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
     )
     let instance = ZuraffaNotificationsPlugin()
     registrar.addMethodCallDelegate(instance, channel: channel)
-    channel = channel
+    ZuraffaNotificationsPlugin.channel = channel
 
     // Tap forwarding: the plugin proxies the notification center's
     // delegate so foreground presentation and background taps both
@@ -267,7 +267,7 @@ public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
           identifier: actionId,
           title: title,
           options: options,
-          textButtonTitle: "Send",
+          textInputButtonTitle: "Send",
           textInputPlaceholder: (action["placeholder"] as? String) ?? ""
         )
       }
@@ -284,7 +284,7 @@ public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
       options: []
     )
     center.setNotificationCategories(
-      Array(ZuraffaNotificationsPlugin.registeredCategories.values)
+      Set(ZuraffaNotificationsPlugin.registeredCategories.values)
     )
   }
 
@@ -299,7 +299,7 @@ public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
         forKey: categoryId) != nil
     else { return }
     center.setNotificationCategories(
-      Array(ZuraffaNotificationsPlugin.registeredCategories.values)
+      Set(ZuraffaNotificationsPlugin.registeredCategories.values)
     )
   }
 
@@ -314,7 +314,7 @@ public class ZuraffaNotificationsPlugin: NSObject, FlutterPlugin {
       }
     if ZuraffaNotificationsPlugin.registeredCategories.count != before {
       center.setNotificationCategories(
-        Array(ZuraffaNotificationsPlugin.registeredCategories.values)
+        Set(ZuraffaNotificationsPlugin.registeredCategories.values)
       )
     }
   }
