@@ -1039,7 +1039,11 @@ abstract final class ScheduledNotificationFields {
 
 /// The reflection-free descriptor for [ScheduledNotification] (issue #251).
 final class _ScheduledNotificationDescriptor
-    implements ZorphySingleKeyDescriptor<ScheduledNotification> {
+    implements
+        ZorphySingleKeyDescriptor<ScheduledNotification>,
+        ZorphyPatchWireDecodable<ScheduledNotification>,
+        ZorphyKeyMapDigestible<ScheduledNotification>,
+        ZorphySingleKeyDigestible<ScheduledNotification> {
   const _ScheduledNotificationDescriptor._();
 
   String get typeName {
@@ -1090,6 +1094,13 @@ final class _ScheduledNotificationDescriptor
     final text = value == null ? '' : value.toString();
     final tag = value == null ? '~' : '=';
     return '${field.length}:$field^@$tag${text.length}:$text|';
+  }
+
+  String keyDigestOf(Object key) {
+    if (key is! String) {
+      throw ArgumentError.value(key, 'id', 'expected String');
+    }
+    return _keySegment('id', key);
   }
 
   Object? keyComponent(ScheduledNotification entity, String field) {
@@ -1185,6 +1196,31 @@ final class _ScheduledNotificationDescriptor
     ZorphyWireMode mode = ZorphyWireMode.tolerant,
   }) {
     return ScheduledNotification.fromWire(raw, mode: mode);
+  }
+
+  ZorphyBoundaryResult<ZorphyPatch<ScheduledNotification>> patchFromWire(
+    Map<String, Object?> raw,
+  ) {
+    return ScheduledNotificationPatch.fromWire(
+      raw,
+    ).fold<ZorphyBoundaryResult<ZorphyPatch<ScheduledNotification>>>(
+      (value) => BoundaryOk<ZorphyPatch<ScheduledNotification>>(value),
+      (error) => BoundaryErr<ZorphyPatch<ScheduledNotification>>(
+        targetType: error.targetType,
+        violations: error.violations,
+      ),
+    );
+  }
+
+  ZorphyBoundaryResult<String> keyDigestFromMap(Map<String, Object?> key) {
+    final decoded = decodeKey(key);
+    return decoded.fold<ZorphyBoundaryResult<String>>(
+      (value) => BoundaryOk<String>(_keySegment('id', value)),
+      (error) => BoundaryErr<String>(
+        targetType: error.targetType,
+        violations: error.violations,
+      ),
+    );
   }
 
   Object principalKeyOf(ScheduledNotification entity) {

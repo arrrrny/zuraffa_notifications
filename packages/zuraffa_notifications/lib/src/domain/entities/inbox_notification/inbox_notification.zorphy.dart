@@ -1625,7 +1625,11 @@ abstract final class InboxNotificationFields {
 
 /// The reflection-free descriptor for [InboxNotification] (issue #251).
 final class _InboxNotificationDescriptor
-    implements ZorphySingleKeyDescriptor<InboxNotification> {
+    implements
+        ZorphySingleKeyDescriptor<InboxNotification>,
+        ZorphyPatchWireDecodable<InboxNotification>,
+        ZorphyKeyMapDigestible<InboxNotification>,
+        ZorphySingleKeyDigestible<InboxNotification> {
   const _InboxNotificationDescriptor._();
 
   String get typeName {
@@ -1676,6 +1680,13 @@ final class _InboxNotificationDescriptor
     final text = value == null ? '' : value.toString();
     final tag = value == null ? '~' : '=';
     return '${field.length}:$field^@$tag${text.length}:$text|';
+  }
+
+  String keyDigestOf(Object key) {
+    if (key is! String) {
+      throw ArgumentError.value(key, 'id', 'expected String');
+    }
+    return _keySegment('id', key);
   }
 
   Object? keyComponent(InboxNotification entity, String field) {
@@ -1792,6 +1803,31 @@ final class _InboxNotificationDescriptor
     ZorphyWireMode mode = ZorphyWireMode.tolerant,
   }) {
     return InboxNotification.fromWire(raw, mode: mode);
+  }
+
+  ZorphyBoundaryResult<ZorphyPatch<InboxNotification>> patchFromWire(
+    Map<String, Object?> raw,
+  ) {
+    return InboxNotificationPatch.fromWire(
+      raw,
+    ).fold<ZorphyBoundaryResult<ZorphyPatch<InboxNotification>>>(
+      (value) => BoundaryOk<ZorphyPatch<InboxNotification>>(value),
+      (error) => BoundaryErr<ZorphyPatch<InboxNotification>>(
+        targetType: error.targetType,
+        violations: error.violations,
+      ),
+    );
+  }
+
+  ZorphyBoundaryResult<String> keyDigestFromMap(Map<String, Object?> key) {
+    final decoded = decodeKey(key);
+    return decoded.fold<ZorphyBoundaryResult<String>>(
+      (value) => BoundaryOk<String>(_keySegment('id', value)),
+      (error) => BoundaryErr<String>(
+        targetType: error.targetType,
+        violations: error.violations,
+      ),
+    );
   }
 
   Object principalKeyOf(InboxNotification entity) {
