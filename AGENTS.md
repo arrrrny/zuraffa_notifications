@@ -236,6 +236,24 @@ Canonical copy: `arrrrny/forklift` → `scripts/local_ci.sh` (reference:
 `docs/forklift-scripts.md`).
 <!-- local-ci:end -->
 
+<!-- api-check-budget:begin -->
+## The api golden gate runs with a >= 600s budget and progress
+
+`scripts/api_check.sh` checks every committed `api.txt` golden (the same job
+`.github/workflows/test.yml` runs) with a per-member budget that cannot be set
+below 600 seconds and a heartbeat line every 30s, so a slow analysis is never
+mistaken for a hang. Issue #51: a 240s step cap killed
+`dart run api_summary --check` on a loaded host (exit 124) and the golden was
+only verified by a retried run at a larger budget.
+
+- `./scripts/api_check.sh` — every member with an `api.txt`.
+- `./scripts/api_check.sh packages/zuraffa_notifications` — one member.
+- `API_CHECK_TIMEOUT=900 ./scripts/api_check.sh` — a larger budget (never smaller than 600).
+- If you must wrap it in a host timeout, budget the WHOLE run, not one member:
+  `scripts/bounded-command.sh --timeout 1500 -- ./scripts/api_check.sh`
+  — never re-introduce a 240s cap around the api check.
+<!-- api-check-budget:end -->
+
 <!-- dependency-bump-rule:begin -->
 ## Publishing without a dependency bump is a no-op — file the upgrade chore
 
