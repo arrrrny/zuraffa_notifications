@@ -44,15 +44,7 @@ jobs:
       - name: flutter pub get (workspace root)
         run: flutter pub get
       - name: api_summary --check (every committed golden)
-        run: |
-          set -e
-          for member in packages/*/; do
-            if [ -f "$member/api.txt" ]; then
-              echo "::group::$member"
-              dart run api_summary --check -p "${member%/}"
-              echo "::endgroup::"
-            fi
-          done
+        run: ./scripts/api_check.sh
 
   member:
     name: ${{ matrix.member }} (${{ matrix.tool }})
