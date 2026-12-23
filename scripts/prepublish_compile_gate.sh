@@ -26,7 +26,7 @@ fi
 # fleet dep -> path relative to example/; a missing sibling checkout is a
 # hard error: the gate never compiles against a resolution it cannot verify
 PAIRS=(
-  "zuraffa_notifications=.."
+  "zuraffa_notifications=../packages/zuraffa_notifications"
   "zuraffa_notifications_platform_interface=../packages/zuraffa_notifications_platform_interface"
   "zuraffa_notifications_android=../packages/zuraffa_notifications_android"
   "zuraffa_notifications_ios=../packages/zuraffa_notifications_ios"

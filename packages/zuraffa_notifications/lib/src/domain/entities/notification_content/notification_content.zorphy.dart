@@ -30,6 +30,9 @@ final class NotificationContent
 
   static const NotificationContentLenses lenses = NotificationContentLenses();
 
+  static const ZorphyValueDescriptor<NotificationContent> descriptor =
+      _NotificationContentDescriptor._();
+
   static const String titlePointer = '/title';
 
   static const String bodyPointer = '/body';
@@ -451,4 +454,60 @@ abstract final class NotificationContentFields {
     NotificationContent root,
     String? value,
   ) => root.copyWith(category: value);
+}
+
+/// The reflection-free value descriptor for [NotificationContent] (arrrrny/zorphy#1167).
+final class _NotificationContentDescriptor
+    implements ZorphyValueDescriptor<NotificationContent> {
+  const _NotificationContentDescriptor._();
+
+  String get typeName {
+    return 'NotificationContent';
+  }
+
+  List<Field<NotificationContent, Object?>> get fields {
+    return [
+      Field<NotificationContent, Object?>(
+        'title',
+        (entity) => entity.title,
+        (entity, value) => entity.copyWith(title: value as String),
+      ),
+      Field<NotificationContent, Object?>(
+        'body',
+        (entity) => entity.body,
+        (entity, value) => entity.copyWith(body: value as String),
+      ),
+      Field<NotificationContent, Object?>(
+        'subtitle',
+        (entity) => entity.subtitle,
+        (entity, value) => entity.copyWith(subtitle: value as String?),
+      ),
+      Field<NotificationContent, Object?>(
+        'category',
+        (entity) => entity.category,
+        (entity, value) => entity.copyWith(category: value as String?),
+      ),
+    ];
+  }
+
+  Map<String, Object?> toWire(NotificationContent entity) {
+    return entity.toWire();
+  }
+
+  ZorphyBoundaryResult<NotificationContent> fromWire(
+    Map<String, Object?> raw, {
+    ZorphyWireMode mode = ZorphyWireMode.tolerant,
+  }) {
+    return NotificationContent.fromWire(raw, mode: mode);
+  }
+
+  Field<NotificationContent, Object?>? fieldByPath(String jsonPointer) {
+    final name = jsonPointer.startsWith('/')
+        ? jsonPointer.substring(1)
+        : jsonPointer;
+    for (final field in fields) {
+      if (field.name == name) return field;
+    }
+    return null;
+  }
 }
