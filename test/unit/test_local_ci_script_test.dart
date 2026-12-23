@@ -422,8 +422,25 @@ void main() {
   test('the publish-gate push trigger targets the default branch', () {
     expectFile(workflow, 'the publish-gate workflow');
     final expected = _defaultBranch();
+    final text = workflow.readAsStringSync();
+    final pushBranches = _pushBranches(text);
+    if (pushBranches.isEmpty) {
+      // Parked on workflow_dispatch (fleet #1185): this private repo's
+      // Actions are billing-blocked, so an active trigger only adds a
+      // permanently-red check. The default-branch pin below still guards the
+      // push trigger the moment it is re-enabled (the re-enable steps are
+      // documented at the top of the workflow).
+      expect(
+        text,
+        matches(RegExp(r'on:\s*\n\s*workflow_dispatch:')),
+        reason:
+            'no push trigger is allowed only while parked on '
+            'workflow_dispatch',
+      );
+      return;
+    }
     expect(
-      _pushBranches(workflow.readAsStringSync()),
+      pushBranches,
       [expected],
       reason:
           'the push trigger must name the default branch ($expected); any '
