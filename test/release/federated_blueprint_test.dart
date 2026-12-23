@@ -85,6 +85,10 @@ void main() {
       for (final path in [
         'pubspec.yaml',
         for (final member in members) 'packages/$member/pubspec.yaml',
+        // The example ships as an app entry point, not a published package,
+        // but it is a consumer of the train all the same: a pin left behind
+        // here silently drags the old prerelease back into its resolution.
+        'example/pubspec.yaml',
       ]) {
         final lines = read(path).split('\n');
         for (var i = 0; i < lines.length; i++) {
@@ -144,11 +148,14 @@ void main() {
       expect(module, contains('dispose('));
     });
 
-    test('no workspace pubspec commits dependency_overrides', () {
-      for (final path in [
-        'pubspec.yaml',
-        for (final member in members) 'packages/$member/pubspec.yaml',
-      ]) {
+    test('no published member commits dependency_overrides', () {
+      // The workspace root and the example are publish_to: none and carry the
+      // fleet's dev-only `xml` pin on purpose (scripts/update_fleet.sh writes
+      // it; scripts/prepublish_compile_gate.sh strips it on publish). A
+      // PUBLISHED member must never commit one: it silently overrides a
+      // consumer's resolution and is not stripped for them.
+      for (final member in members) {
+        final path = 'packages/$member/pubspec.yaml';
         expect(
           RegExp(
             r'^dependency_overrides:',
