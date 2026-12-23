@@ -213,6 +213,18 @@ void main() {
     });
     final exampleDir = buildFleetFixture(tmp);
 
+    // The committed example carries no dependency_overrides (the manifest
+    // gate rejects a committed non-fleet override), so seed the section this
+    // regression exercises: the injector must keep an existing entry instead
+    // of re-appending it.
+    const seededXmlPin = '7.2.0';
+    final fixturePubspec = File('${exampleDir.path}/pubspec.yaml');
+    fixturePubspec.writeAsStringSync(
+      '${fixturePubspec.readAsStringSync()}\n'
+      'dependency_overrides:\n'
+      '  xml: $seededXmlPin\n',
+    );
+
     final result = await runInjector(exampleDir, tmp);
     expect(result.exitCode, 0, reason: 'injection failed:\n${result.stderr}');
 
@@ -255,21 +267,11 @@ void main() {
       overridePath(merged, 'zuraffa_permissions_macos'),
       '../../zuraffa_permissions/packages/zuraffa_permissions_macos',
     );
-    // The fleet xml pin moves with the train, so read it from the committed
-    // pubspec the fixture copied instead of freezing today's number here.
-    final committedXmlPin = RegExp(
-      r'^  xml:\s*(\S+)',
-      multiLine: true,
-    ).firstMatch(committedExamplePubspec.readAsStringSync())?.group(1);
-    expect(
-      committedXmlPin,
-      isNotNull,
-      reason: 'example/pubspec.yaml lost the fleet xml pin',
-    );
+    // The seeded xml pin is a kept entry, not a transient pair.
     expect(
       merged,
-      contains('  xml: $committedXmlPin'),
-      reason: 'the fleet xml pin is a kept entry, not a transient pair',
+      contains('  xml: $seededXmlPin'),
+      reason: 'the seeded xml pin is a kept entry, not a transient pair',
     );
 
     // and the siblings the committed section does NOT carry are still
@@ -296,19 +298,16 @@ void main() {
         if (tmp.existsSync()) tmp.deleteSync(recursive: true);
       });
       final exampleDir = buildFleetFixture(tmp);
-      // strip the committed section: the injector must append it itself
-      final bare = File('${exampleDir.path}/pubspec.yaml')
-          .readAsStringSync()
-          .split('\n')
-          .take(
-            File('${exampleDir.path}/pubspec.yaml')
-                .readAsStringSync()
-                .split('\n')
-                .indexWhere(
-                  (l) => RegExp(r'^dependency_overrides:\s*$').hasMatch(l),
-                ),
-          )
-          .join('\n');
+      // strip any committed section: the injector must append it itself
+      final lines = File(
+        '${exampleDir.path}/pubspec.yaml',
+      ).readAsStringSync().split('\n');
+      final sectionStart = lines.indexWhere(
+        (l) => RegExp(r'^dependency_overrides:\s*$').hasMatch(l),
+      );
+      final bare = (sectionStart < 0 ? lines : lines.take(sectionStart)).join(
+        '\n',
+      );
       File('${exampleDir.path}/pubspec.yaml').writeAsStringSync(bare);
 
       final result = await runInjector(exampleDir, tmp);
