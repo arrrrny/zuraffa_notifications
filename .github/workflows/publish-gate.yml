@@ -29,16 +29,15 @@
 # the message instead of a raw TLS stacktrace.
 name: publish-gate
 
+# Parked on workflow_dispatch: this repo is private and GitHub Actions is
+# billing-blocked on our private repos, so an active trigger only adds a
+# permanently-red check to every PR. Run the same gate locally with
+# ./scripts/local_ci.sh.
+# Re-enabling: restore `push: branches: [master]` (the default branch, issue
+# #23) and the `pull_request` path filter on `**/pubspec.yaml` and this
+# workflow.
 on:
-  push:
-    # The default branch: this repository ships on `master`, and the trigger
-    # once named `main` — a branch it does not have — so the post-merge half of
-    # this gate never ran (issue #23).
-    branches: [master]
-  pull_request:
-    paths:
-      - '**/pubspec.yaml'
-      - '.github/workflows/publish-gate.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
