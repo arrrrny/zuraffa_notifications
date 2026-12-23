@@ -63,8 +63,14 @@ Directory buildFleetFixture(Directory tmp) {
   exampleDir.createSync(recursive: true);
   committedRootPubspec.copySync('${repoFixture.path}/pubspec.yaml');
   committedExamplePubspec.copySync('${exampleDir.path}/pubspec.yaml');
-  // the repo's own federated subpackages resolve through example/../<name>
+  // the repo's own federated subpackages resolve through example/../<name>,
+  // and every one the gate's PAIRS name must exist: the injector exits on a
+  // missing sibling checkout, so a fixture that mirrors only some of them
+  // tests a fleet layout the gate never runs against.
   for (final name in [
+    'zuraffa_notifications',
+    'zuraffa_notifications_android',
+    'zuraffa_notifications_ios',
     'zuraffa_notifications_platform_interface',
     'zuraffa_notifications_macos',
   ]) {
@@ -249,15 +255,29 @@ void main() {
       overridePath(merged, 'zuraffa_permissions_macos'),
       '../../zuraffa_permissions/packages/zuraffa_permissions_macos',
     );
+    // The fleet xml pin moves with the train, so read it from the committed
+    // pubspec the fixture copied instead of freezing today's number here.
+    final committedXmlPin = RegExp(
+      r'^  xml:\s*(\S+)',
+      multiLine: true,
+    ).firstMatch(committedExamplePubspec.readAsStringSync())?.group(1);
+    expect(
+      committedXmlPin,
+      isNotNull,
+      reason: 'example/pubspec.yaml lost the fleet xml pin',
+    );
     expect(
       merged,
-      contains('  xml: 7.1.0'),
+      contains('  xml: $committedXmlPin'),
       reason: 'the fleet xml pin is a kept entry, not a transient pair',
     );
 
     // and the siblings the committed section does NOT carry are still
     // injected — the gate must not over-dedupe itself into a no-op
-    expect(overridePath(merged, 'zuraffa_notifications'), '..');
+    expect(
+      overridePath(merged, 'zuraffa_notifications'),
+      '../packages/zuraffa_notifications',
+    );
     expect(
       overridePath(merged, 'zuraffa_notifications_platform_interface'),
       '../packages/zuraffa_notifications_platform_interface',
