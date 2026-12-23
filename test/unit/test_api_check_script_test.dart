@@ -140,6 +140,35 @@ void main() {
     expect('${result.stderr}', contains('still running'));
   });
 
+  test('a zero-padded budget is read as decimal, never octal', () {
+    // A budget below the floor is still refused when zero-padded ...
+    for (final padded in ['08', '0600']) {
+      final result = run(
+        ['packages/zuraffa_notifications'],
+        env: {'API_CHECK_TIMEOUT': padded},
+      );
+      if (padded == '08') {
+        expect(result.exitCode, 2, reason: '08 is 8s, below the 600s floor');
+        expect('${result.stderr}', contains('refusing a budget'));
+        expect(dartLog.readAsStringSync(), isEmpty);
+      } else {
+        // ... and 0600 is 600s, not octal 384.
+        expect(result.exitCode, 0, reason: '${result.stderr}');
+        expect(dartLog.readAsLinesSync(), hasLength(1));
+      }
+    }
+  });
+
+  test('a timed-out check is reported as TIMED OUT and propagates 124', () {
+    writeExecutable(File('${fakeBin.path}/timeout'), r'''
+#!/usr/bin/env bash
+exit 124
+''');
+    final result = run(['packages/zuraffa_notifications']);
+    expect(result.exitCode, 124);
+    expect('${result.stderr}', contains('TIMED OUT'));
+  });
+
   test('the >= 600s budget is handed to the timeout supervisor', () {
     final timeoutLog = File('${fixture.path}/timeout.log')
       ..writeAsStringSync('');

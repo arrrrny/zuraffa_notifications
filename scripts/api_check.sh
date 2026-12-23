@@ -30,10 +30,11 @@ MIN_BUDGET=600 # issue #51: 240s killed a single-package check mid-analysis
 BUDGET="${API_CHECK_TIMEOUT:-$MIN_BUDGET}"
 HEARTBEAT="${API_CHECK_HEARTBEAT:-30}"
 
-if ! [[ "$BUDGET" =~ ^[0-9]+$ ]] || (( BUDGET < MIN_BUDGET )); then
+if ! [[ "$BUDGET" =~ ^[0-9]+$ ]] || (( 10#$BUDGET < MIN_BUDGET )); then
   echo "api_check: refusing a budget below ${MIN_BUDGET}s (got '${BUDGET}') — issue #51: a 240s cap killed the check; use API_CHECK_TIMEOUT=${MIN_BUDGET} or more" >&2
   exit 2
 fi
+BUDGET=$((10#$BUDGET))
 if ! [[ "$HEARTBEAT" =~ ^[0-9]+$ ]] || (( HEARTBEAT < 1 )); then
   echo "api_check: API_CHECK_HEARTBEAT must be a positive integer (got '${HEARTBEAT}')" >&2
   exit 2
