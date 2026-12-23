@@ -74,6 +74,43 @@ void main() {
       );
     });
 
+    test('every fleet dependency constraint matches the workspace version', () {
+      // Issue #49: the mono-version bump moved the package versions to the
+      // workspace train but left several fleet interdependency pins on an
+      // older prerelease. A constraint that lags the train still resolves,
+      // so nothing catches it until a consumer pins the newer one; pin the
+      // declared constraints to the version the workspace itself declares.
+      final workspaceVersion = versionOf('pubspec.yaml');
+      final offenders = <String>[];
+      for (final path in [
+        'pubspec.yaml',
+        for (final member in members) 'packages/$member/pubspec.yaml',
+        // The example ships as an app entry point, not a published package,
+        // but it is a consumer of the train all the same: a pin left behind
+        // here silently drags the old prerelease back into its resolution.
+        'example/pubspec.yaml',
+      ]) {
+        final lines = read(path).split('\n');
+        for (var i = 0; i < lines.length; i++) {
+          final match = RegExp(
+            r'^\s+([a-z0-9_]+):\s*\^(8\.0\.0-dev\.\d+)',
+          ).firstMatch(lines[i]);
+          if (match == null) continue;
+          final declared = '^${match.group(2)}';
+          if (declared != '^$workspaceVersion') {
+            offenders.add('$path:${i + 1} ${match.group(1)} $declared');
+          }
+        }
+      }
+      expect(
+        offenders,
+        isEmpty,
+        reason:
+            'fleet constraints must move with the workspace version '
+            '($workspaceVersion): ${offenders.join(', ')}',
+      );
+    });
+
     test('the platform interface is kernel-only', () {
       final pubspec = read(
         'packages/zuraffa_notifications_platform_interface/pubspec.yaml',
@@ -111,11 +148,14 @@ void main() {
       expect(module, contains('dispose('));
     });
 
-    test('no workspace pubspec commits dependency_overrides', () {
-      for (final path in [
-        'pubspec.yaml',
-        for (final member in members) 'packages/$member/pubspec.yaml',
-      ]) {
+    test('no published member commits dependency_overrides', () {
+      // The workspace root and the example are publish_to: none and carry the
+      // fleet's dev-only `xml` pin on purpose (scripts/update_fleet.sh writes
+      // it; scripts/prepublish_compile_gate.sh strips it on publish). A
+      // PUBLISHED member must never commit one: it silently overrides a
+      // consumer's resolution and is not stripped for them.
+      for (final member in members) {
+        final path = 'packages/$member/pubspec.yaml';
         expect(
           RegExp(
             r'^dependency_overrides:',
