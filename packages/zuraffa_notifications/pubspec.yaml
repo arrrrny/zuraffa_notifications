@@ -14,7 +14,7 @@ dependencies:
   flutter:
     sdk: flutter
   http: ^1.2.0
-  zorphy_annotation: ^3.11.2
+  zorphy_annotation: ^3.11.3
   zuraffa_core: ^8.0.0-dev.58
   zuraffa_notifications_android: ^8.0.0-dev.63
   zuraffa_notifications_ios: ^8.0.0-dev.63
@@ -27,7 +27,7 @@ dev_dependencies:
   lints: ^6.0.0
   mocktail: ^1.0.5
   test: ^1.24.0
-  zorphy: ^3.11.2
+  zorphy: ^3.11.3
 
 # Endorsed federated plugin: the app-facing package names the OS
 # implementation that provides each platform, so an app that depends on
