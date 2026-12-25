@@ -9,7 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  zuraffa_core: ^8.0.0-dev.51
+  zuraffa_core: ^8.0.0-dev.66
   zuraffa_notifications: ^8.0.0-dev.66
   zuraffa_permissions: ^8.0.0-dev.66
   zuraffa_notifications_platform_interface: ^8.0.0-dev.66
