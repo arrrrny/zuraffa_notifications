@@ -62,6 +62,8 @@ jobs:
           dart run zuraffa_codegen:zfa tdd verify --branch --base "$base"
       - name: Manifest contract
         run: dart run zuraffa_ci:zci manifest-check --profile federated-plugin
+      - name: API golden (platform packages)
+        run: dart run tool/api_summary.dart --check
       - name: Workspace gate (format, analyze, test per package)
         run: >-
           dart run zuraffa_ci:zci workspace all

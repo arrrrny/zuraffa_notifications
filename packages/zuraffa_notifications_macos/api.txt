@@ -1,0 +1,9 @@
+environment:
+  flutter: >=3.41.0
+  sdk: ^3.11.0
+package:zuraffa_notifications_macos/zuraffa_notifications_macos.dart:
+  ZuraffaNotificationsMacOS (class extends Object):
+    registerWith (static method: void Function())
+    new (constructor: ZuraffaNotificationsMacOS Function())
+dart:core:
+  Object (referenced)
