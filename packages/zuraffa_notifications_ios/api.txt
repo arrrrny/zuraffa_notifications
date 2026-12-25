@@ -1,0 +1,9 @@
+environment:
+  flutter: >=3.41.0
+  sdk: ^3.11.0
+package:zuraffa_notifications_ios/zuraffa_notifications_ios.dart:
+  ZuraffaNotificationsIOS (class extends Object):
+    registerWith (static method: void Function())
+    new (constructor: ZuraffaNotificationsIOS Function())
+dart:core:
+  Object (referenced)
