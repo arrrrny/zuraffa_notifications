@@ -8,7 +8,7 @@ The MethodChannel protocol every zuraffa_notifications platform adapter implemen
 
 ```yaml
 dependencies:
-  zuraffa_notifications_platform_interface: ^7.3.2
+  zuraffa_notifications_platform_interface: ^8.0.0-dev.66
 ```
 
 The app-facing `zuraffa_notifications` package pulls the right platform

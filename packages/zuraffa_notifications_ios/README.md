@@ -8,7 +8,7 @@ The iOS adapter for zuraffa_notifications — UNUserNotificationCenter delegatio
 
 ```yaml
 dependencies:
-  zuraffa_notifications_ios: ^7.3.2
+  zuraffa_notifications_ios: ^8.0.0-dev.66
 ```
 
 The app-facing `zuraffa_notifications` package pulls the right platform

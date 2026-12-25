@@ -1,6 +1,6 @@
 name: zuraffa_notifications_android
 description: The Android implementation of zuraffa_notifications (NotificationCompat).
-version: 8.0.0-dev.63
+version: 8.0.0-dev.66
 homepage: https://zuraffa.com
 repository: https://github.com/arrrrny/zuraffa_notifications
 issue_tracker: https://github.com/arrrrny/zuraffa_notifications/issues
@@ -22,7 +22,7 @@ dependencies:
   flutter:
     sdk: flutter
   zuraffa_core: ^8.0.0-dev.58
-  zuraffa_notifications_platform_interface: ^8.0.0-dev.63
+  zuraffa_notifications_platform_interface: ^8.0.0-dev.66
 
 dev_dependencies:
   flutter_test:
