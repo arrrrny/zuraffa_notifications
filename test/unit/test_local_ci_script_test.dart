@@ -287,11 +287,14 @@ void main() {
     },
   );
 
-  test('a missing workflow path fails with a named error', () async {
+  // Parked repo: no workflow carries a pull_request trigger, so ANY --workflow
+  // path under the default event — existing or not — resolves to the engine's
+  // event-level named refusal rather than a per-file "not found" (verified:
+  // the engine checks the event trigger before the path). A missing path
+  // cannot be isolated under the default event here, so this test covers the
+  // default-event parked-workflow refusal with a non-existent path.
+  test('a --workflow path under the default event is refused with the named parked-workflow refusal', () async {
     expectFile(gate, 'the local CI gate');
-    // Parked repo: no workflow carries a pull_request trigger, so any --workflow
-    // under the default event resolves to the engine's named refusal rather
-    // than a per-file "not found".
     final result = await runGate([
       '--plan',
       '--workflow',
@@ -302,7 +305,7 @@ void main() {
     expect(
       out,
       contains('no pull_request workflow found'),
-      reason: 'must name the workflow refusal',
+      reason: 'must name the parked-workflow refusal, not a per-file not-found',
     );
   });
 
