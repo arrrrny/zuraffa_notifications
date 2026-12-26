@@ -1,11 +1,28 @@
-include: package:lints/recommended.yaml
+include: package:flutter_lints/flutter.yaml
 
 # The root package is pure Dart; the federated platform sub-packages
 # are Flutter plugins analyzed by their own toolchains.
 analyzer:
+  language:
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true
   exclude:
+    - build/**
+    - "**/*.g.dart"
+    - "**/*.zorphy.dart"
+    - "**/*.zorphy2.dart"
+    - "**/*.g.theme.dart"
     - example/**
     - packages/zuraffa_notifications_platform_interface/**
     - packages/zuraffa_notifications_android/**
     - packages/zuraffa_notifications_ios/**
     - packages/zuraffa_notifications_macos/**
+linter:
+  rules:
+    # document_ignores is a lint rule (lints 6.x / very_good_analysis #125),
+    # not an analyzer option — the analyzer rejects it under analyzer: as an
+    # unsupported option. Enabled per issue #57 (the ecosystem ships it
+    # disabled in the plugin packages); the root workspace surface carries no
+    # // ignore directives, so enabling it adds no findings here.
+    document_ignores: true

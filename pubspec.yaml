@@ -21,7 +21,7 @@ dev_dependencies:
   # app-facing package and the federated family.
   api_summary: ^1.3.1
   http: ^1.2.0
-  lints: ^6.0.0
+  flutter_lints: ^6.0.0
   mocktail: ^1.0.5
   test: ^1.24.0
   zuraffa_ci: ^1.5.8
