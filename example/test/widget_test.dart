@@ -10,16 +10,24 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() {
-    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(const MethodChannel('zuraffa_permissions'), (call) async {
-      if (call.method == 'requestPermissions' || call.method == 'checkPermissions') {
-        return {'notifications': 'granted'};
-      }
-      return null;
-    });
-    messenger.setMockMethodCallHandler(const MethodChannel('zuraffa_notifications'), (call) async {
-      return null;
-    });
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('zuraffa_permissions'),
+      (call) async {
+        if (call.method == 'requestPermissions' ||
+            call.method == 'checkPermissions') {
+          return {'notifications': 'granted'};
+        }
+        return null;
+      },
+    );
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('zuraffa_notifications'),
+      (call) async {
+        return null;
+      },
+    );
   });
 
   testWidgets('home renders the title and action buttons', (tester) async {
