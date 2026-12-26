@@ -293,21 +293,25 @@ void main() {
   // the engine checks the event trigger before the path). A missing path
   // cannot be isolated under the default event here, so this test covers the
   // default-event parked-workflow refusal with a non-existent path.
-  test('a --workflow path under the default event is refused with the named parked-workflow refusal', () async {
-    expectFile(gate, 'the local CI gate');
-    final result = await runGate([
-      '--plan',
-      '--workflow',
-      '.github/workflows/nope.yml',
-    ]);
-    expect(result.exitCode, isNot(0));
-    final out = '${result.stdout}\n${result.stderr}';
-    expect(
-      out,
-      contains('no pull_request workflow found'),
-      reason: 'must name the parked-workflow refusal, not a per-file not-found',
-    );
-  });
+  test(
+    'a --workflow path under the default event is refused with the named parked-workflow refusal',
+    () async {
+      expectFile(gate, 'the local CI gate');
+      final result = await runGate([
+        '--plan',
+        '--workflow',
+        '.github/workflows/nope.yml',
+      ]);
+      expect(result.exitCode, isNot(0));
+      final out = '${result.stdout}\n${result.stderr}';
+      expect(
+        out,
+        contains('no pull_request workflow found'),
+        reason:
+            'must name the parked-workflow refusal, not a per-file not-found',
+      );
+    },
+  );
 
   test('AGENTS.md documents the gate through the rollout block', () {
     expectFile(agentsMd, 'AGENTS.md');
