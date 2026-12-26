@@ -23,3 +23,4 @@ pubspec_overrides.yaml
 # Mutation gate output
 mutation-out/
 .zread/
+coverage/
