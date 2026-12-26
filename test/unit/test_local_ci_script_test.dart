@@ -161,6 +161,69 @@ void main() {
     expect(result.exitCode, 0, reason: 'bash -n failed:\n${result.stderr}');
   });
 
+  // Acceptance #1 (issue #59): the canonical zuraffa_ci activation contract is
+  // committed, executable, and is the current guard — not the older
+  // zuraffa_core 8.0.0-dev template (which lacks the pin-floor/satisfies helpers).
+  test(
+    'scripts/zci_engine.sh exists, is executable, and is the canonical zuraffa_ci guard',
+    () {
+      final eng = File('$repoRoot/scripts/zci_engine.sh');
+      expectFile(eng, 'the zci_engine.sh activation contract');
+      expect(
+        eng.statSync().modeString()[2],
+        'x',
+        reason: 'scripts/zci_engine.sh must be owner-executable',
+      );
+      final text = eng.readAsStringSync();
+      expect(
+        text,
+        contains('zci_engine_guard'),
+        reason: 'the canonical guard must be defined',
+      );
+      expect(
+        text,
+        contains('zci_engine_satisfies'),
+        reason:
+            'canonical zuraffa_ci 1.5.7/1.5.8 guard (zuraffa_core 8.0.0-dev bundles an older template)',
+      );
+      expect(
+        text,
+        contains('zci_engine_floor'),
+        reason: 'canonical guard includes the pin-floor helper',
+      );
+    },
+  );
+
+  // Acceptance #2 (issue #59): local_ci.sh is the thin zuraffa_ci adapter — it
+  // sources the activation contract, guards the ^1.5.7 pin, and invokes the
+  // zuraffa_ci local_ci engine (not a vendored engine).
+  test(
+    'scripts/local_ci.sh is the thin zuraffa_ci adapter: sources zci_engine.sh, guards ^1.5.7, invokes zuraffa_ci:local_ci',
+    () {
+      final text = gate.readAsStringSync();
+      expect(
+        text,
+        contains('zci_engine.sh'),
+        reason: 'must source the activation contract',
+      );
+      expect(
+        text,
+        contains('zci_engine_guard'),
+        reason: 'must call zci_engine_guard',
+      );
+      expect(
+        text,
+        contains('ZURAFFA_CI_VERSION:=^1.5.7'),
+        reason: 'must default the pin to ^1.5.7 per issue #59',
+      );
+      expect(
+        text,
+        contains('zuraffa_ci:local_ci'),
+        reason: 'must invoke the zuraffa_ci local_ci engine',
+      );
+    },
+  );
+
   test('the repo still carries the pull_request workflow the gate mirrors', () {
     expectFile(workflow, 'the publish-gate workflow');
     final text = workflow.readAsStringSync();
@@ -173,8 +236,36 @@ void main() {
     );
   });
 
+  // Acceptance #3 (issue #59): the thin gate's dry run exits 0 and prints the
+  // standardized job plan. The repo's workflows are all parked on
+  // workflow_dispatch (no pull_request trigger), so the engine plans them as a
+  // stopgap and still exits 0 — see the parked-workflow refusal test below.
   test(
-    '--plan parses this repo\'s real workflow and executes nothing',
+    'bash scripts/local_ci.sh --dry-run exits 0 and prints the standardized job plan',
+    () async {
+      expectFile(gate, 'the local CI gate');
+      final result = await runGate(['--dry-run']);
+      expect(result.exitCode, 0, reason: '--dry-run failed:\n${result.stderr}');
+      final out = result.stdout as String;
+      expect(
+        out,
+        contains('publish-gate.yml'),
+        reason: 'the plan must name the workflows',
+      );
+      expect(
+        out,
+        contains('registry-resolvable'),
+        reason: 'the plan must show the publish-gate job',
+      );
+    },
+  );
+
+  // The repo's workflows are parked on workflow_dispatch, so an explicit
+  // --workflow under the default pull_request event is refused by the engine
+  // with a named error — the accurate new-contract behavior (the retired
+  // standalone engine planned parked workflows; the zuraffa_ci gate does not).
+  test(
+    '--workflow on a parked (non-pull_request) workflow is refused with a named error',
     () async {
       expectFile(gate, 'the local CI gate');
       final result = await runGate([
@@ -182,42 +273,37 @@ void main() {
         '--workflow',
         '.github/workflows/publish-gate.yml',
       ]);
-      expect(result.exitCode, 0, reason: '--plan failed:\n${result.stderr}');
-      final out = result.stdout as String;
       expect(
-        out,
-        contains('publish-gate.yml'),
-        reason: 'the plan must name the workflow it mirrors',
+        result.exitCode,
+        isNot(0),
+        reason: 'expected refusal for a parked workflow',
       );
+      final out = '${result.stdout}\n${result.stderr}';
       expect(
         out,
-        contains('Check every publishable pubspec against the registry'),
-        reason: 'the plan must show the publish-gate step',
-      );
-      expect(
-        out,
-        contains('(plan only — nothing was executed)'),
-        reason: '--plan must not execute steps',
+        contains('no pull_request workflow found'),
+        reason: 'must name the parked-workflow refusal',
       );
     },
   );
 
-  test('an explicit --workflow path is honored', () async {
-    expectFile(gate, 'the local CI gate');
-    final result = await runGate([
-      '--workflow',
-      '.github/workflows/publish-gate.yml',
-      '--plan',
-    ]);
-    expect(result.exitCode, 0, reason: 'stderr:\n${result.stderr}');
-    expect(result.stdout, contains('publish-gate.yml'));
-  });
-
   test('a missing workflow path fails with a named error', () async {
     expectFile(gate, 'the local CI gate');
-    final result = await runGate(['--workflow', '.github/workflows/nope.yml']);
+    // Parked repo: no workflow carries a pull_request trigger, so any --workflow
+    // under the default event resolves to the engine's named refusal rather
+    // than a per-file "not found".
+    final result = await runGate([
+      '--plan',
+      '--workflow',
+      '.github/workflows/nope.yml',
+    ]);
     expect(result.exitCode, isNot(0));
-    expect(result.stderr, contains('workflow not found'));
+    final out = '${result.stdout}\n${result.stderr}';
+    expect(
+      out,
+      contains('no pull_request workflow found'),
+      reason: 'must name the workflow refusal',
+    );
   });
 
   test('AGENTS.md documents the gate through the rollout block', () {
