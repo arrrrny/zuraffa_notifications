@@ -68,11 +68,8 @@ jobs:
         run: >-
           dart run zuraffa_ci:zci workspace all
           --packages "packages/*" --test-concurrency 2
-      - name: Coverage floor (81% floor; 81.34% measured on a Linux runner)
-        working-directory: packages/zuraffa_notifications
-        run: >-
-          dart run zuraffa_ci:zci coverage
-          --sdk flutter --runner flutter --test-concurrency 2 --min 81
+      - name: Coverage floor (committed coverage-floor.txt, fail-closed)
+        run: bash scripts/check_coverage.sh --min "$(cat coverage-floor.txt)"
       - name: Test (repo-level suite)
         # The two prepublish-gate tests are red on master (verified in a
         # pristine clone) and are tracked by their own issue; every other
