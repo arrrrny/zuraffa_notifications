@@ -1,7 +1,6 @@
 import 'package:zuraffa_core/zuraffa_core.dart';
 
 import '../entities/notification_request/notification_request.dart';
-import '../query/entity_query.dart';
 
 abstract class NotificationRequestRepository {
   Future<Result<NotificationRequest, AppFailure>> create(
