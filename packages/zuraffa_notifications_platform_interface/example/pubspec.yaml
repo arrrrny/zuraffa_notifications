@@ -2,16 +2,13 @@ name: zuraffa_notifications_platform_interface_example
 description: Pure-Dart self-verifying example for zuraffa_notifications_platform_interface.
 publish_to: none
 version: 8.0.0-dev.66
+resolution: workspace
 
 environment:
   sdk: ^3.11.0
 
 dependencies:
   zuraffa_core: ^8.0.0-dev.66
-  zuraffa_notifications_platform_interface:
-    path: ../
-
-dependency_overrides:
   zuraffa_notifications_platform_interface:
     path: ../
 

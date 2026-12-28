@@ -2,6 +2,7 @@ name: zuraffa_notifications_macos_example
 description: Offline verification example for zuraffa_notifications_macos.
 publish_to: none
 version: 8.0.0-dev.66
+resolution: workspace
 
 environment:
   sdk: ^3.11.0
@@ -11,12 +12,6 @@ dependencies:
   flutter:
     sdk: flutter
   zuraffa_core: ^8.0.0-dev.66
-  zuraffa_notifications_macos:
-    path: ../
-  zuraffa_notifications_platform_interface:
-    path: ../../zuraffa_notifications_platform_interface
-
-dependency_overrides:
   zuraffa_notifications_macos:
     path: ../
   zuraffa_notifications_platform_interface:
