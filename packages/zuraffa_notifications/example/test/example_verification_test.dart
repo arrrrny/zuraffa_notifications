@@ -10,8 +10,7 @@ import 'package:zuraffa_notifications/zuraffa_notifications.dart';
 import 'package:zuraffa_notifications_platform_interface/zuraffa_notifications_contract.dart'
     as contract;
 import 'package:zuraffa_notifications_platform_interface/zuraffa_notifications_platform_interface.dart';
-// WORKAROUND(entity-query-barrel-collision): https://github.com/arrrrny/zuraffa_core/issues/598 — .workarounds/entity-query-barrel-collision/workaround.md
-import 'package:zuraffa_permissions/zuraffa_permissions.dart' hide EntityQuery;
+import 'package:zuraffa_permissions/zuraffa_permissions.dart';
 
 import 'package:zuraffa_notifications_package_example/main.dart';
 
