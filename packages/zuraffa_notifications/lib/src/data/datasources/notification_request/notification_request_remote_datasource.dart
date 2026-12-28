@@ -1,7 +1,6 @@
 import 'package:zuraffa_core/zuraffa_core.dart';
 
 import '../../../domain/entities/notification_request/notification_request.dart';
-import '../../../domain/query/entity_query.dart';
 import 'notification_request_datasource.dart';
 
 /// The remote persistence seam for [NotificationRequest] entities.
