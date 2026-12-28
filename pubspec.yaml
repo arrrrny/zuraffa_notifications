@@ -16,7 +16,6 @@ workspace:
   - packages/zuraffa_notifications_ios
   - packages/zuraffa_notifications_macos
   - packages/zuraffa_notifications/example
-  - packages/zuraffa_notifications_platform_interface/example
   - packages/zuraffa_notifications_android/example
   - packages/zuraffa_notifications_ios/example
   - packages/zuraffa_notifications_macos/example
