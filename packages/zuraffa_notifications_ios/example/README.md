@@ -1,13 +1,23 @@
-# zuraffa_notifications_ios
+# zuraffa_notifications_ios Example
 
-The iOS implementation of zuraffa_notifications (UNUserNotificationCenter).
+Headless offline verification example for `zuraffa_notifications_ios` using
+`TestDefaultBinaryMessengerBinding` on `MethodChannel('zuraffa_notifications')`.
 
-## Usage
+## Setup & Run
 
-```dart
-import 'package:zuraffa_notifications_ios/zuraffa_notifications_ios.dart';
-
-void main() {
-  // zuraffa_notifications_ios entrypoint
-}
+```bash
+flutter pub get
+dart format --output=none --set-exit-if-changed .
+flutter analyze --fatal-infos
+flutter test --concurrency=2 test/example_verification_test.dart
 ```
+
+## Feature × Public Surface × Assertion Matrix
+
+| Req | Feature Area | Public Surface | Core Assertions | Status |
+| --- | ------------ | -------------- | --------------- | ------ |
+| REQ-05 | Endorsed iOS adapter registration offline | `ZuraffaNotificationsIOS` | Idempotent `registerWith()`, `show`/`pending`/`delivered`/`cancel`/`cancelAll`/`setBadgeCount`, simulated native `onNotificationTap` with `text`, `PlatformException` mapped to `Err(AppFailure)` | PASS |
+
+## Known Gaps & Workarounds
+
+- None.

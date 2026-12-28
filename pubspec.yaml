@@ -15,6 +15,10 @@ workspace:
   - packages/zuraffa_notifications_android
   - packages/zuraffa_notifications_ios
   - packages/zuraffa_notifications_macos
+  - packages/zuraffa_notifications/example
+  - packages/zuraffa_notifications_android/example
+  - packages/zuraffa_notifications_ios/example
+  - packages/zuraffa_notifications_macos/example
 
 dev_dependencies:
   # The root is the test + tooling host: its test/ suite exercises the

@@ -1,0 +1,34 @@
+name: zuraffa_notifications_package_example
+description: Pub.dev-discoverable runnable example and headless verification suite for zuraffa_notifications.
+publish_to: none
+version: 8.0.0-dev.66
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+  flutter: ">=3.41.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.0
+  zuraffa_core: ^8.0.0-dev.66
+  zuraffa_notifications:
+    path: ../
+  zuraffa_notifications_android:
+    path: ../../zuraffa_notifications_android
+  zuraffa_notifications_ios:
+    path: ../../zuraffa_notifications_ios
+  zuraffa_notifications_macos:
+    path: ../../zuraffa_notifications_macos
+  zuraffa_notifications_platform_interface:
+    path: ../../zuraffa_notifications_platform_interface
+  zuraffa_permissions: ^8.0.0-dev.66
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
