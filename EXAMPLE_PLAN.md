@@ -291,4 +291,4 @@ Appended in real time by `package-example-build` whenever a real package or ecos
 
 | Req ID | Owning Repo | Misfire Summary | Issue (`/oracle-create-issue`) | Workaround / Status |
 | ------ | ----------- | --------------- | ------------------------------ | ------------------- |
-| REQ-07 | `arrrrny/zuraffa_core` | Both `zuraffa_notifications` and `zuraffa_permissions` export identical duplicate `EntityQuery` classes, causing `ambiguous_import` when both barrels are imported together | https://github.com/arrrrny/zuraffa_core/issues/598 | `WORKAROUND(entity-query-barrel-collision)` — `hide EntityQuery` on `zuraffa_permissions` import in `packages/zuraffa_notifications/example/test/example_verification_test.dart`; tracked in `.workarounds/entity-query-barrel-collision/workaround.md` |
+| REQ-07 | `arrrrny/zuraffa_core` | Both `zuraffa_notifications` and `zuraffa_permissions` export identical duplicate `EntityQuery` classes, causing `ambiguous_import` when both barrels are imported together | https://github.com/arrrrny/zuraffa_core/issues/598 | RESOLVED — canonical `EntityQuery` re-exported from `zuraffa_core`; workaround and its tracked record removed (#72) |
