@@ -12,7 +12,7 @@ dependencies:
   flutter:
     sdk: flutter
   http: ^1.2.0
-  zuraffa_core: ^8.0.0-dev.66
+  zuraffa_core: ^8.0.0-dev.70
   zuraffa_notifications:
     path: ../
   zuraffa_notifications_android:
