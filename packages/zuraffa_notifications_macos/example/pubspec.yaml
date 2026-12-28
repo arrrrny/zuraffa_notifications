@@ -1,7 +1,7 @@
 name: zuraffa_notifications_macos_example
 description: Offline verification example for zuraffa_notifications_macos.
 publish_to: none
-version: 8.0.0-dev.66
+version: 8.0.0-dev.70
 resolution: workspace
 
 environment:

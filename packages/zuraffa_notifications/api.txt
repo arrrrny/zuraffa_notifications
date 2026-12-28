@@ -42,7 +42,7 @@ package:zuraffa_notifications/zuraffa_notifications.dart:
     execute (method: Future<Result<NotificationRequest, AppFailure>> Function(NotificationRequest, ZfaContext))
   DeleteNotificationRequestUseCase (class extends Object):
     new (constructor: DeleteNotificationRequestUseCase Function(NotificationRequestRepository))
-    execute (method: Future<Result<void, AppFailure>> Function(EntityQuery, ZfaContext))
+    execute (method: Future<Result<void, AppFailure>> Function(dynamic, ZfaContext))
   EntityQuery (class extends Object):
     new (const constructor: EntityQuery Function({int? limit, int? offset, Map<String, Object?> params = {}}))
     limit (getter: int?)
@@ -67,10 +67,10 @@ package:zuraffa_notifications/zuraffa_notifications.dart:
     upsertAll (method: Future<void> Function(Iterable<InboxNotification>))
   GetNotificationRequestListUseCase (class extends Object):
     new (constructor: GetNotificationRequestListUseCase Function(NotificationRequestRepository))
-    execute (method: Future<Result<List<NotificationRequest>, AppFailure>> Function(EntityQuery, ZfaContext))
+    execute (method: Future<Result<List<NotificationRequest>, AppFailure>> Function(dynamic, ZfaContext))
   GetNotificationRequestUseCase (class extends Object):
     new (constructor: GetNotificationRequestUseCase Function(NotificationRequestRepository))
-    execute (method: Future<Result<NotificationRequest, AppFailure>> Function(EntityQuery, ZfaContext))
+    execute (method: Future<Result<NotificationRequest, AppFailure>> Function(dynamic, ZfaContext))
   InMemoryNotificationAdapter (class extends NotificationPort):
     new (constructor: InMemoryNotificationAdapter Function())
     badgeCount (getter: int)
@@ -84,16 +84,32 @@ package:zuraffa_notifications/zuraffa_notifications.dart:
     cancelAll (method: Future<Result<void, AppFailure>> Function(ZfaContext))
     deliverDue (method: Future<int> Function(int))
     delivered (method: Future<Result<List<PendingNotification>, AppFailure>> Function(ZfaContext))
+    dispose (method: Future<void> Function())
     pending (method: Future<Result<List<PendingNotification>, AppFailure>> Function(ZfaContext))
     setBadgeCount (method: Future<Result<void, AppFailure>> Function(int, ZfaContext))
     show (method: Future<Result<void, AppFailure>> Function(PendingNotification, ZfaContext))
   InMemoryNotificationAdapterV2 (class extends InMemoryNotificationAdapter implements NotificationPortV2):
     new (constructor: InMemoryNotificationAdapterV2 Function())
+    badgeCount (getter: int)
+    badgeCount= (setter: int)
+    deliverable (getter: bool Function(PendingNotification))
+    deliverable= (setter: bool Function(PendingNotification))
+    deliveredLog (getter: List<PendingNotification>)
     interactions (getter: List<NotificationInteraction>)
+    onDelivered (getter: void Function(PendingNotification)?)
+    onDelivered= (setter: void Function(PendingNotification)?)
+    cancel (method: Future<Result<bool, AppFailure>> Function(String, ZfaContext))
+    cancelAll (method: Future<Result<void, AppFailure>> Function(ZfaContext))
     channels (method: Future<Result<List<NotificationChannel>, AppFailure>> Function(ZfaContext))
+    deliverDue (method: Future<int> Function(int))
+    delivered (method: Future<Result<List<PendingNotification>, AppFailure>> Function(ZfaContext))
+    dispose (method: Future<void> Function())
     emitInteraction (method: void Function(NotificationInteraction))
     onInteraction (method: void Function() Function(void Function(NotificationInteraction)))
+    pending (method: Future<Result<List<PendingNotification>, AppFailure>> Function(ZfaContext))
     registerChannel (method: Future<Result<void, AppFailure>> Function(NotificationChannel, ZfaContext))
+    setBadgeCount (method: Future<Result<void, AppFailure>> Function(int, ZfaContext))
+    show (method: Future<Result<void, AppFailure>> Function(PendingNotification, ZfaContext))
   InMemoryNotificationInboxStore (class extends Object implements NotificationInboxStore):
     new (constructor: InMemoryNotificationInboxStore Function())
     delete (method: Future<bool> Function(String))
@@ -303,10 +319,17 @@ package:zuraffa_notifications/zuraffa_notifications.dart:
     show (method: Future<Result<void, AppFailure>> Function(PendingNotification, ZfaContext))
   NotificationPortV2 (class extends Object implements NotificationPort, abstract):
     new (constructor: NotificationPortV2 Function())
+    cancel (method: Future<Result<bool, AppFailure>> Function(String, ZfaContext))
+    cancelAll (method: Future<Result<void, AppFailure>> Function(ZfaContext))
     channels (method: Future<Result<List<NotificationChannel>, AppFailure>> Function(ZfaContext))
+    delivered (method: Future<Result<List<PendingNotification>, AppFailure>> Function(ZfaContext))
+    dispose (method: Future<void> Function())
     emitInteraction (method: void Function(NotificationInteraction))
     onInteraction (method: void Function() Function(void Function(NotificationInteraction)))
+    pending (method: Future<Result<List<PendingNotification>, AppFailure>> Function(ZfaContext))
     registerChannel (method: Future<Result<void, AppFailure>> Function(NotificationChannel, ZfaContext))
+    setBadgeCount (method: Future<Result<void, AppFailure>> Function(int, ZfaContext))
+    show (method: Future<Result<void, AppFailure>> Function(PendingNotification, ZfaContext))
   NotificationRequest (class extends Object implements ZorphyEntityBase<String>, ZorphyBoundedWireEncodable, final):
     bodyPointer (static const getter: String = '/body')
     categoryPointer (static const getter: String = '/category')
@@ -389,9 +412,9 @@ package:zuraffa_notifications/zuraffa_notifications.dart:
   NotificationRequestRepository (class extends Object, abstract):
     new (constructor: NotificationRequestRepository Function())
     create (method: Future<Result<NotificationRequest, AppFailure>> Function(NotificationRequest, ZfaContext))
-    delete (method: Future<Result<void, AppFailure>> Function(EntityQuery, ZfaContext))
-    get (method: Future<Result<NotificationRequest, AppFailure>> Function(EntityQuery, ZfaContext))
-    getList (method: Future<Result<List<NotificationRequest>, AppFailure>> Function(EntityQuery, ZfaContext))
+    delete (method: Future<Result<void, AppFailure>> Function(dynamic, ZfaContext))
+    get (method: Future<Result<NotificationRequest, AppFailure>> Function(dynamic, ZfaContext))
+    getList (method: Future<Result<List<NotificationRequest>, AppFailure>> Function(dynamic, ZfaContext))
   NotificationRequestWireFixtures (class extends Object):
     corruptMaps (static method: List<Map<String, Object?>> Function())
     validMap (static method: Map<String, Object?> Function({int seed = 0}))
@@ -577,22 +600,22 @@ package:zuraffa_core/src/runtime/failure/result.dart (^8.0.0-dev.66):
 package:zuraffa_core/src/runtime/platform/zfa_platform_port.dart (^8.0.0-dev.66):
   ZfaPlatformPort (referenced)
   ZfaPlatformPortRegistry (referenced)
-package:zuraffa_notifications_platform_interface/src/notification_action.dart (^8.0.0-dev.66):
+package:zuraffa_notifications_platform_interface/src/notification_action.dart (^8.0.0-dev.70):
   NotificationAction (see above)
-package:zuraffa_notifications_platform_interface/src/notification_importance.dart (^8.0.0-dev.66):
+package:zuraffa_notifications_platform_interface/src/notification_importance.dart (^8.0.0-dev.70):
   NotificationImportance (see above)
-package:zuraffa_notifications_platform_interface/src/notification_port.dart (^8.0.0-dev.66):
+package:zuraffa_notifications_platform_interface/src/notification_port.dart (^8.0.0-dev.70):
   NotificationPort (see above)
   PendingNotification (see above)
-package:zuraffa_notifications_platform_interface/src/notification_port_v2.dart (^8.0.0-dev.66):
+package:zuraffa_notifications_platform_interface/src/notification_port_v2.dart (^8.0.0-dev.70):
   NotificationChannel (see above)
   NotificationInteraction (see above)
   NotificationPortV2 (see above)
-package:zuraffa_notifications_platform_interface/src/notification_tap_router.dart (^8.0.0-dev.66):
+package:zuraffa_notifications_platform_interface/src/notification_tap_router.dart (^8.0.0-dev.70):
   notificationTapRouter (see above)
   notificationTapRouters (see above)
   NotificationTapRouter (see above)
-package:zuraffa_notifications_platform_interface/src/platform_notification_ports.dart (^8.0.0-dev.66):
+package:zuraffa_notifications_platform_interface/src/platform_notification_ports.dart (^8.0.0-dev.70):
   platformNotificationPorts (see above)
-package:zuraffa_permissions/src/permission_service.dart (^8.0.0-dev.66):
+package:zuraffa_permissions/src/permission_service.dart (^8.0.0-dev.70):
   PermissionService (referenced)
