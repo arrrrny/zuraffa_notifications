@@ -313,10 +313,10 @@ abstract interface class NotificationRequestCopyWith {
     String? id,
     String? title,
     String? body,
-    String? subtitle,
-    String? category,
+    Object? subtitle = _sentinel,
+    Object? category = _sentinel,
     NotificationImportance? importance,
-    int? scheduledAt,
+    Object? scheduledAt = _sentinel,
   });
 }
 

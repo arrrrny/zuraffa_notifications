@@ -232,8 +232,8 @@ abstract interface class NotificationContentCopyWith {
   NotificationContent call({
     String? title,
     String? body,
-    String? subtitle,
-    String? category,
+    Object? subtitle = _sentinel,
+    Object? category = _sentinel,
   });
 }
 

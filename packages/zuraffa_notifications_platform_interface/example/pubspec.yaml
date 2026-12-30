@@ -7,7 +7,7 @@ environment:
   sdk: ^3.11.0
 
 dependencies:
-  zuraffa_core: ^8.0.0-dev.70
+  zuraffa_core: ^8.0.0-dev.72
   zuraffa_notifications_platform_interface:
     path: ../
 

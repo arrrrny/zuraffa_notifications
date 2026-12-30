@@ -279,7 +279,7 @@ abstract interface class ScheduledNotificationCopyWith {
     String? body,
     int? scheduledAt,
     NotificationImportance? importance,
-    int? deliveredAt,
+    Object? deliveredAt = _sentinel,
   });
 }
 

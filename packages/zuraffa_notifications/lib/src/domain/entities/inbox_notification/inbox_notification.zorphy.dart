@@ -399,13 +399,13 @@ abstract interface class InboxNotificationCopyWith {
     String? id,
     String? title,
     String? body,
-    String? subtitle,
-    String? category,
-    String? deeplink,
+    Object? subtitle = _sentinel,
+    Object? category = _sentinel,
+    Object? deeplink = _sentinel,
     Map<String, Object?>? payload,
     NotificationImportance? importance,
     int? receivedAt,
-    int? readAt,
+    Object? readAt = _sentinel,
   });
 }
 
