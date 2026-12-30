@@ -3,7 +3,7 @@ description: >-
   Federated workspace for zuraffa_notifications: the app-facing package, the
   platform interface contract, and the Android/iOS/macOS implementations.
 publish_to: none
-version: 8.0.0-dev.70
+version: 8.0.0-dev.72
 
 environment:
   sdk: ^3.11.0
@@ -33,8 +33,12 @@ dev_dependencies:
   zuraffa_core: ^8.0.0-dev.70
   zuraffa_mutation_gate: ^0.19.0
   zuraffa_mutation_test: ^2.0.7
-  zuraffa_notifications: ^8.0.0-dev.70
-  zuraffa_permissions: ^8.0.0-dev.70
+  zuraffa_notifications: ^8.0.0-dev.72
+  zuraffa_permissions: ^8.0.0-dev.72
+
+# Fleet dev policy: sibling fleet checkouts resolve
+# not-yet-published constraints locally (dev mode;
+# stripped on publish).
 
 # Fleet dev policy: sibling fleet checkouts resolve
 # not-yet-published constraints locally (dev mode;

@@ -8,7 +8,7 @@ The macOS adapter for zuraffa_notifications — the same UNUserNotificationCente
 
 ```yaml
 dependencies:
-  zuraffa_notifications_macos: ^8.0.0-dev.70
+  zuraffa_notifications_macos: ^8.0.0-dev.72
 ```
 
 The app-facing `zuraffa_notifications` package pulls the right platform
